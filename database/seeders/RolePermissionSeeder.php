@@ -16,7 +16,7 @@ class RolePermissionSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $permissions = [
+        $permissions = array_merge([
             'dashboard.view',
             'customers.view',
             'ingredients.view',
@@ -30,7 +30,7 @@ class RolePermissionSeeder extends Seeder
             'settings.view',
             'users.view',
             'roles.view',
-        ];
+        ], collect(config('garden_menus'))->pluck('permission')->all());
 
         foreach ($permissions as $permission) {
             Permission::findOrCreate($permission, 'web');
@@ -49,6 +49,8 @@ class RolePermissionSeeder extends Seeder
                 'purchases.view',
                 'stock-opnames.view',
                 'reports.view',
+                'garden.dashboard', 'garden.reports', 'garden.reports.sales', 'garden.reports.inventory', 'garden.reports.purchases',
+                'garden.products', 'garden.customers', 'garden.ingredients', 'garden.purchases', 'garden.inventory', 'garden.stock-opnames',
                 'settings.view',
             ],
             'cashier' => [
@@ -58,6 +60,7 @@ class RolePermissionSeeder extends Seeder
                 'catering-orders.view',
                 'restaurant-orders.view',
                 'dining-tables.view',
+                'garden.dashboard', 'garden.pos', 'garden.preorders', 'garden.products', 'garden.customers',
             ],
             'kitchen' => [
                 'dashboard.view',
@@ -66,6 +69,7 @@ class RolePermissionSeeder extends Seeder
                 'catering-orders.view',
                 'purchases.view',
                 'stock-opnames.view',
+                'garden.dashboard', 'garden.products', 'garden.ingredients', 'garden.inventory', 'garden.stock-opnames', 'garden.purchases',
             ],
         ];
 

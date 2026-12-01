@@ -108,14 +108,25 @@
                             </div>
 
                             <div class="row" id="posCheckoutFields">
-                                <div class="col-md-6 form-group">
-                                    <label for="posCustomer">Customer</label>
-                                    <select name="customer_id" id="posCustomer" class="form-control">
-                                        <option value="">Customer umum / isi nama customer</option>
-                                        @foreach ($customers as $customer)
-                                            <option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}">{{ $customer->name }}</option>
-                                        @endforeach
-                                    </select>
+                                <div class="col-md-12 form-group pos-customer-section">
+                                    <label>Customer</label>
+                                    <input type="hidden" name="customer_mode" id="posCustomerMode" value="walkin">
+                                    <input type="hidden" name="customer_id" id="posCustomerId" value="">
+                                    <div class="customer-mode-switch" role="tablist" aria-label="Pilih customer">
+                                        <button type="button" class="is-active" data-pos-customer-mode="walkin" role="tab" aria-selected="true">Customer umum</button>
+                                        <button type="button" data-pos-customer-mode="existing" role="tab" aria-selected="false">Existing</button>
+                                        <button type="button" data-pos-customer-mode="new" role="tab" aria-selected="false"><i class="fa fa-plus"></i> Customer baru</button>
+                                    </div>
+                                    <div id="posExistingCustomerPanel" class="customer-picker-panel" hidden>
+                                        <input id="posCustomerSearch" type="search" class="form-control" placeholder="Cari nama atau nomor telepon..." aria-label="Cari customer">
+                                        <div id="posCustomerPicker" class="customer-picker-grid"></div>
+                                        <small id="posCustomerSelectionHint" class="text-muted">Pilih customer dari daftar.</small>
+                                    </div>
+                                    <div id="posNewCustomerPanel" class="row customer-new-panel" hidden>
+                                        <div class="col-sm-6 form-group"><label for="posNewCustomerName">Nama customer</label><input id="posNewCustomerName" name="customer_name" class="form-control" maxlength="255" disabled></div>
+                                        <div class="col-sm-6 form-group"><label for="posNewCustomerPhone">Nomor telepon</label><input id="posNewCustomerPhone" name="customer_phone" class="form-control" maxlength="50" disabled></div>
+                                        <div class="col-12 form-group"><label for="posNewCustomerAddress">Alamat</label><textarea id="posNewCustomerAddress" name="customer_address" class="form-control" rows="2" maxlength="2000" disabled></textarea></div>
+                                    </div>
                                 </div>
                                 <div class="col-md-6 form-group" id="directPaymentFields">
                                     <label for="paymentMethod">Metode pembayaran</label>
@@ -201,6 +212,17 @@
         .ingredient-product-grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
         .custom-order-note { padding:10px 12px; border-radius:8px; background:#eff8f3; font-size:12px; }
         .pos-mobile-next { display:none; }
+        .customer-mode-switch { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 10px; }
+        .customer-mode-switch button { min-height:40px; padding:8px 13px; border:1px solid #dce9e2; border-radius:9px; background:#fff; color:#43584d; }
+        .customer-mode-switch button.is-active { border-color:#07845f; background:#eaf8f1; color:#087f5b; font-weight:600; }
+        .customer-picker-panel { padding:10px; border:1px solid #e5eee9; border-radius:9px; background:#fbfdfc; }
+        .customer-picker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:7px; max-height:170px; overflow:auto; margin:8px 0; }
+        .customer-option { min-width:0; padding:9px 11px; border:1px solid #e1ebe5; border-radius:8px; background:#fff; text-align:left; }
+        .customer-option.is-selected { border-color:#07845f; background:#eaf8f1; box-shadow:inset 0 0 0 1px #07845f; }
+        .customer-option strong,.customer-option small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .customer-option small { margin-top:3px; color:#71827a; }
+        .customer-new-panel { margin:0; }
+        .customer-new-panel .form-group { padding:0 5px; }
         .sale-mode-panel .form-control { min-height:42px; }
         .pos-total-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; margin-bottom:12px; border-top:1px solid #e8f0ec; font-size:16px; }
         .pos-total-row strong { color:#047857; font-size:22px; }
@@ -253,6 +275,12 @@
                 'unit' => $ingredient->unit,
                 'available' => (float) $ingredient->stock,
             ])->values()) }};
+            const customers = {{ \Illuminate\Support\Js::from($customers->map(fn ($customer) => [
+                'id' => $customer->id,
+                'name' => $customer->name,
+                'phone' => $customer->phone,
+                'address' => $customer->address,
+            ])->values()) }};
             const cart = new Map();
             const form = document.getElementById('posForm');
             const saleType = document.getElementById('saleType');
@@ -269,10 +297,52 @@
             const receivedGroup = document.getElementById('cashReceivedGroup');
             const paymentMethod = document.getElementById('paymentMethod');
             const directPaymentFields = document.getElementById('directPaymentFields');
-            const customerSelect = document.getElementById('posCustomer');
+            const customerModeInput = document.getElementById('posCustomerMode');
+            const customerIdInput = document.getElementById('posCustomerId');
+            const newCustomerName = document.getElementById('posNewCustomerName');
+            const newCustomerPhone = document.getElementById('posNewCustomerPhone');
+            const newCustomerAddress = document.getElementById('posNewCustomerAddress');
             const customItems = new Map();
             let customItemId = 0;
             const formatMoney = (value) => 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value || 0);
+            const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+
+            function renderCustomerPicker() {
+                const query = document.getElementById('posCustomerSearch').value.trim().toLocaleLowerCase('id');
+                const holder = document.getElementById('posCustomerPicker');
+                const matches = customers.filter((customer) => `${customer.name} ${customer.phone || ''} ${customer.address || ''}`.toLocaleLowerCase('id').includes(query));
+                holder.innerHTML = matches.map((customer) => `
+                    <button type="button" class="customer-option ${Number(customerIdInput.value) === Number(customer.id) ? 'is-selected' : ''}" data-customer-id="${customer.id}">
+                        <strong>${escapeHtml(customer.name)}</strong><small>${escapeHtml(customer.phone || 'Tanpa nomor telepon')} · ${escapeHtml(customer.address || 'Alamat belum diisi')}</small>
+                    </button>
+                `).join('') || '<small class="text-muted">Customer tidak ditemukan.</small>';
+            }
+
+            function setCustomerMode(mode) {
+                customerModeInput.value = mode;
+                const isExisting = mode === 'existing';
+                const isNew = mode === 'new';
+                document.getElementById('posExistingCustomerPanel').hidden = !isExisting;
+                document.getElementById('posNewCustomerPanel').hidden = !isNew;
+                newCustomerName.disabled = !isNew;
+                newCustomerPhone.disabled = !isNew;
+                newCustomerAddress.disabled = !isNew;
+                newCustomerName.required = isNew;
+                newCustomerPhone.required = isNew;
+                newCustomerAddress.required = isNew;
+                if (!isExisting) customerIdInput.value = '';
+                if (!isNew) {
+                    newCustomerName.value = '';
+                    newCustomerPhone.value = '';
+                    newCustomerAddress.value = '';
+                }
+                document.querySelectorAll('[data-pos-customer-mode]').forEach((button) => {
+                    const active = button.dataset.posCustomerMode === mode;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                if (isExisting) renderCustomerPicker();
+            }
 
             function renderProductPicker() {
                 const holder = document.getElementById('posProductPicker');
@@ -476,6 +546,20 @@
                     saleType.dispatchEvent(new Event('change', { bubbles: true }));
                 });
             });
+            document.querySelectorAll('[data-pos-customer-mode]').forEach((button) => {
+                button.addEventListener('click', () => setCustomerMode(button.dataset.posCustomerMode));
+            });
+            document.getElementById('posCustomerSearch').addEventListener('input', renderCustomerPicker);
+            document.getElementById('posCustomerPicker').addEventListener('click', function (event) {
+                const option = event.target.closest('[data-customer-id]');
+                if (!option) return;
+                customerIdInput.value = option.dataset.customerId;
+                renderCustomerPicker();
+                const customer = customers.find((item) => Number(item.id) === Number(customerIdInput.value));
+                document.getElementById('posCustomerSelectionHint').textContent = customer
+                    ? `Dipilih: ${customer.name}${customer.phone ? ' · ' + customer.phone : ''}`
+                    : 'Pilih customer dari daftar.';
+            });
             document.querySelectorAll('[data-scroll-to]').forEach((button) => {
                 button.addEventListener('click', function () {
                     document.getElementById(this.dataset.scrollTo)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -524,8 +608,9 @@
             discountInput.addEventListener('input', renderCart);
             paymentMethod.addEventListener('change', setMode);
             form.addEventListener('submit', function (event) {
-                if (cart.size === 0) {
+                if (cart.size === 0 || (customerModeInput.value === 'existing' && !customerIdInput.value)) {
                     event.preventDefault();
+                    if (cart.size > 0 && window.toastr) window.toastr.error('Pilih customer yang akan ditautkan ke transaksi.');
                 }
             });
             renderProductPicker();

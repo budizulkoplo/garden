@@ -94,74 +94,38 @@
             </div>
         </div>
 
-        <div class="row">
-            <div class="col-lg-5">
-                <div class="ibox">
-                    <div class="ibox-title"><h5>Tambah Pengguna</h5></div>
-                    <div class="ibox-content">
-                        <form method="POST" action="{{ route('users.store') }}">
-                            @csrf
-                            <div class="form-group"><label>Nama</label><input name="name" class="form-control" maxlength="255" required></div>
-                            <div class="form-group"><label>Username</label><input name="username" class="form-control" autocomplete="off" maxlength="255" required></div>
-                            <div class="form-group"><label>Email</label><input name="email" type="email" class="form-control"></div>
-                            <div class="form-group"><label>Unit</label>
-                                <select name="company_unit_id" id="newUserUnit" class="form-control" required>
-                                    @foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach
-                                </select>
-                            </div>
-                            <div class="checkbox"><label><input type="checkbox" name="is_system_admin" value="1" id="newUserSystemAdmin"> Admin sistem (akses seluruh unit)</label></div>
-                            <div class="form-group"><label>Password baru (minimal 12 karakter)</label><input name="password" type="password" class="form-control" autocomplete="new-password" required></div>
-                            <div class="form-group"><label>Ulangi password</label><input name="password_confirmation" type="password" class="form-control" autocomplete="new-password" required></div>
-                            <button class="btn btn-primary" type="submit">Buat akun</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-7">
-                <div class="ibox">
-                    <div class="ibox-title"><h5>Akses Pengguna ke Unit</h5></div>
-                    <div class="ibox-content table-responsive">
-                        <table class="table table-hover">
-                            <thead><tr><th>Pengguna</th><th>Akses sekarang</th><th>Ubah akses</th></tr></thead>
-                            <tbody>
-                            @forelse ($users as $user)
-                                <tr>
-                                    <td>{{ $user->name }}<br><small class="text-muted">{{ $user->username }}</small></td>
-                                    <td>@if ($user->is_system_admin)<span class="label label-primary">Admin sistem</span>@else{{ $user->companyUnit?->name ?? 'Belum ditetapkan' }}@endif</td>
-                                    <td>
-                                        @if ($user->is_system_admin)
-                                            <form method="POST" action="{{ route('users.system-admin', $user) }}" class="user-access-form">
-                                                @csrf
-                                                <input type="hidden" name="is_system_admin" value="0">
-                                                <select name="company_unit_id" class="form-control input-sm" required>
-                                                    @foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach
-                                                </select>
-                                                <button class="btn btn-xs btn-default" type="submit">Jadikan user unit</button>
-                                            </form>
-                                        @else
-                                            <form method="POST" action="{{ route('users.assign', $user) }}" class="user-access-form">
-                                                @csrf
-                                                <select name="company_unit_id" class="form-control input-sm" required>
-                                                    @foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}" @selected($user->company_unit_id === $unit->id)>{{ $unit->name }}</option>@endforeach
-                                                </select>
-                                                <button class="btn btn-xs btn-primary" type="submit">Simpan unit</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('users.system-admin', $user) }}" class="m-t-xs">
-                                                @csrf
-                                                <input type="hidden" name="is_system_admin" value="1">
-                                                <button class="btn btn-xs btn-warning" type="submit">Jadikan admin sistem</button>
-                                            </form>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="3" class="text-center text-muted">Belum ada pengguna unit.</td></tr>
-                            @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+        <div class="row user-admin-grid">
+            <div class="col-lg-4"><div class="ibox user-create-card">
+                <div class="ibox-title"><div><h5>Tambah pengguna</h5><small class="text-muted">Pilih satu atau beberapa role.</small></div></div>
+                <div class="ibox-content"><form method="POST" action="{{ route('users.store') }}">@csrf
+                    <div class="form-group"><label>Nama</label><input name="name" class="form-control" maxlength="255" required></div>
+                    <div class="form-group"><label>Username</label><input name="username" class="form-control" autocomplete="off" maxlength="255" required></div>
+                    <div class="form-group"><label>Email</label><input name="email" type="email" class="form-control"></div>
+                    <div class="form-group"><label>Unit</label><select name="company_unit_id" id="newUserUnit" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach</select></div>
+                    <div class="user-role-picker" id="newUserRoles"><strong>Role pengguna</strong>@forelse($roles as $role)<label><input type="checkbox" name="roles[]" value="{{ $role->id }}"> {{ $role->name }}</label>@empty<small class="text-muted">Buat role dari menu Master Role.</small>@endforelse</div>
+                    <div class="checkbox"><label><input type="checkbox" name="is_system_admin" value="1" id="newUserSystemAdmin"> Admin sistem (akses seluruh unit)</label></div>
+                    <div class="form-group"><label>Password baru (minimal 12 karakter)</label><input name="password" type="password" class="form-control" autocomplete="new-password" required></div>
+                    <div class="form-group"><label>Ulangi password</label><input name="password_confirmation" type="password" class="form-control" autocomplete="new-password" required></div>
+                    <button class="btn btn-primary btn-block" type="submit"><i class="fa fa-user-plus"></i> Buat akun</button>
+                </form></div>
+            </div></div>
+            <div class="col-lg-8"><div class="ibox">
+                <div class="ibox-title"><div><h5>Pengguna &amp; hak akses</h5><small class="text-muted">Unit dan role dapat dikelola terpisah untuk setiap pengguna.</small></div></div>
+                <div class="ibox-content"><div class="managed-user-list">
+                    @forelse ($users as $user)
+                        <article class="managed-user-card">
+                            <div class="managed-user-heading"><div class="managed-user-avatar"><i class="fa fa-user"></i></div><div><strong>{{ $user->name }}</strong><small>{{ $user->username }}@if($user->email) · {{ $user->email }}@endif</small></div>@if($user->is_system_admin)<span class="label label-primary">Admin sistem</span>@endif</div>
+                            @if ($user->is_system_admin)
+                                <form method="POST" action="{{ route('users.system-admin', $user) }}" class="user-access-form">@csrf<input type="hidden" name="is_system_admin" value="0"><select name="company_unit_id" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach</select><button class="btn btn-default" type="submit">Jadikan user unit</button></form>
+                            @else
+                                <div class="managed-user-section"><span class="section-label">Unit aktif</span><form method="POST" action="{{ route('users.assign', $user) }}" class="user-access-form">@csrf<select name="company_unit_id" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}" @selected($user->company_unit_id === $unit->id)>{{ $unit->name }}</option>@endforeach</select><button class="btn btn-primary" type="submit">Simpan unit</button></form></div>
+                                <form method="POST" action="{{ route('users.roles', $user) }}" class="managed-user-section">@csrf<span class="section-label">Role &amp; menu</span><div class="user-role-picker compact">@forelse($roles as $role)<label><input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked($user->roles->contains('id', $role->id))> {{ $role->name }}</label>@empty<small class="text-muted">Belum ada role.</small>@endforelse</div><button class="btn btn-default btn-sm" type="submit"><i class="fa fa-save"></i> Simpan role</button></form>
+                                <form method="POST" action="{{ route('users.system-admin', $user) }}" class="m-t-sm">@csrf<input type="hidden" name="is_system_admin" value="1"><button class="btn btn-link btn-xs text-warning" type="submit">Jadikan admin sistem</button></form>
+                            @endif
+                        </article>
+                    @empty <div class="user-list-empty"><i class="fa fa-users"></i><p>Belum ada pengguna.</p></div> @endforelse
+                </div></div>
+            </div></div>
         </div>
     </div>
 @endsection
@@ -191,20 +155,44 @@
         .unit-empty-state i { color:#46a17a; font-size:34px; }
         .user-access-form { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
         .user-access-form select { flex:1 1 150px; }
+        .user-admin-grid .ibox-title { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:62px; }
+        .user-admin-grid .ibox-title h5 { margin:0 0 4px; }
+        .user-role-picker { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; padding:12px; border:1px solid #e6eee9; border-radius:9px; background:#f8fbf9; }
+        .user-role-picker strong { flex:0 0 100%; color:#254337; }
+        .user-role-picker label { display:inline-flex; align-items:center; gap:6px; margin:0; padding:7px 10px; border:1px solid #e2ebe5; border-radius:7px; background:white; cursor:pointer; }
+        .user-role-picker input { accent-color:#00966c; }
+        .user-role-picker.compact { margin:8px 0; padding:0; border:0; background:transparent; }
+        .user-role-picker.compact label { font-size:12px; }
+        .managed-user-list { display:grid; gap:12px; }
+        .managed-user-card { min-width:0; padding:16px; border:1px solid #e4ece7; border-radius:10px; background:#fff; box-shadow:0 3px 12px rgba(17,70,50,.04); }
+        .managed-user-heading { display:flex; align-items:center; gap:11px; margin-bottom:14px; }
+        .managed-user-heading>div:nth-child(2) { min-width:0; flex:1; }
+        .managed-user-heading strong,.managed-user-heading small { display:block; overflow-wrap:anywhere; }
+        .managed-user-heading strong { color:#174d3b; font-size:15px; }
+        .managed-user-heading small { margin-top:3px; color:#829088; }
+        .managed-user-avatar { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; border-radius:50%; background:#e9f6f0; color:#07835f; }
+        .managed-user-section { margin-top:12px; padding-top:12px; border-top:1px solid #edf2ef; }
+        .section-label { display:block; margin-bottom:7px; color:#61736a; font-size:12px; font-weight:700; }
+        .user-list-empty { padding:38px 20px; color:#718078; text-align:center; }
+        .user-list-empty i { color:#48a27c; font-size:30px; }
         @media (max-width:600px) {
             .unit-list-heading { align-items:flex-start; flex-direction:column; }
             .unit-card-grid { grid-template-columns:1fr; }
             .user-access-form { align-items:stretch; flex-direction:column; }
+            .managed-user-heading { align-items:flex-start; }
+            .managed-user-card { padding:13px; }
         }
     </style>
     <script>
         (function () {
             const checkbox = document.getElementById('newUserSystemAdmin');
             const unitSelect = document.getElementById('newUserUnit');
+            const roles = document.querySelectorAll('#newUserRoles input');
             if (!checkbox || !unitSelect) return;
             checkbox.addEventListener('change', function () {
                 unitSelect.disabled = checkbox.checked;
                 unitSelect.required = !checkbox.checked;
+                roles.forEach((role) => { role.disabled = checkbox.checked; role.required = false; });
             });
         }());
     </script>

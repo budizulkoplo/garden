@@ -37,7 +37,11 @@ class PosController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'customer_id' => ['nullable', 'integer'],
+            'customer_mode' => ['required', Rule::in(['walkin', 'existing', 'new'])],
+            'customer_id' => ['required_if:customer_mode,existing', 'nullable', 'integer'],
+            'customer_name' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:255'],
+            'customer_phone' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:50'],
+            'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.type' => ['required', 'in:product,ingredient,custom'],
             'items.*.product_id' => ['nullable', 'integer'],
@@ -121,11 +125,18 @@ class PosController extends Controller
             }
 
             $customer = null;
-            if (! empty($validated['customer_id'])) {
-                $customer = Customer::query()->find((int) $validated['customer_id']);
+            if ($validated['customer_mode'] === 'existing') {
+                $customer = Customer::query()->where('is_active', true)->find((int) $validated['customer_id']);
                 if (! $customer) {
                     throw ValidationException::withMessages(['customer_id' => 'Customer tidak tersedia pada unit toko yang sedang aktif.']);
                 }
+            } elseif ($validated['customer_mode'] === 'new') {
+                $customer = Customer::query()->create([
+                    'name' => $validated['customer_name'],
+                    'phone' => $validated['customer_phone'] ?? null,
+                    'address' => $validated['customer_address'],
+                    'is_active' => true,
+                ]);
             }
 
             $lines = [];

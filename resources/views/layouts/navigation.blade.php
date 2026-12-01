@@ -26,6 +26,9 @@
         if (! $currentUser) {
             return false;
         }
+        if ($currentUser->is_system_admin) {
+            return true;
+        }
 
         $isBootstrapAdmin = in_array(strtolower((string) $userLevel), ['admin', 'administrator', 'superadmin'], true);
 
@@ -36,7 +39,7 @@
                 return true;
             }
 
-            return $currentUser->can($permission) || $currentUser->hasRole('admin');
+            return $currentUser->can($permission);
         }
 
         return $isBootstrapAdmin;
@@ -49,22 +52,6 @@
                 ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'fa-th-large'],
                 ['label' => 'Kasir POS', 'route' => 'pos.index', 'icon' => 'fa-shopping-cart'],
                 ['label' => 'Pre-order', 'route' => 'preorders.index', 'icon' => 'fa-calendar-check-o'],
-            ],
-        ],
-        [
-            'heading' => 'Laporan',
-            'items' => [
-                [
-                    'label' => 'Laporan',
-                    'route' => 'reports.index',
-                    'icon' => 'fa-line-chart',
-                    'children' => [
-                        ['label' => 'Ringkasan', 'route' => 'reports.index'],
-                        ['label' => 'Penjualan', 'route' => 'reports.sales'],
-                        ['label' => 'Persediaan', 'route' => 'reports.inventory'],
-                        ['label' => 'Pembelian', 'route' => 'reports.purchases'],
-                    ],
-                ],
             ],
         ],
         [
@@ -84,9 +71,33 @@
             ],
         ],
         [
+            'heading' => 'HRIS',
+            'items' => [
+                ['label' => 'Pegawai', 'route' => 'hris.employees.index', 'icon' => 'fa-id-card-o'],
+                ['label' => 'Jam Kerja', 'route' => 'hris.work-hours.index', 'icon' => 'fa-clock-o'],
+                ['label' => 'Data Absensi', 'route' => 'hris.attendance.index', 'icon' => 'fa-check-square-o'],
+                ['label' => 'Jadwal Kerja', 'route' => 'hris.schedules.index', 'icon' => 'fa-calendar'],
+                ['label' => 'Pengajuan Izin', 'route' => 'hris.leave-requests.index', 'icon' => 'fa-calendar-check-o'],
+                ['label' => 'Master Gaji', 'route' => 'hris.salary-masters.index', 'icon' => 'fa-money'],
+                ['label' => 'Payroll', 'route' => 'hris.payroll.index', 'icon' => 'fa-briefcase'],
+                ['label' => 'Bonus', 'route' => 'hris.bonuses.index', 'icon' => 'fa-gift'],
+            ],
+        ],
+        [
             'heading' => 'Administrasi',
             'items' => [
                 ['label' => 'Unit & Pengguna', 'route' => 'company-units.index', 'icon' => 'fa-building', 'system_admin' => true],
+                ['label' => 'Master Role', 'route' => 'roles.index', 'icon' => 'fa-id-badge', 'system_admin' => true],
+                ['label' => 'Role & Menu', 'route' => 'role-menus.index', 'icon' => 'fa-list-alt', 'system_admin' => true],
+            ],
+        ],
+        [
+            'heading' => 'Laporan',
+            'items' => [
+                ['label' => 'Ringkasan', 'route' => 'reports.index', 'icon' => 'fa-line-chart'],
+                ['label' => 'Penjualan', 'route' => 'reports.sales', 'icon' => 'fa-bar-chart'],
+                ['label' => 'Persediaan', 'route' => 'reports.inventory', 'icon' => 'fa-archive'],
+                ['label' => 'Pembelian', 'route' => 'reports.purchases', 'icon' => 'fa-file-text-o'],
             ],
         ],
     ];
@@ -99,14 +110,19 @@
         object-fit: cover;
     }
 
-    .nav-section-title {
-        padding: 14px 20px 6px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .8px;
-        text-transform: uppercase;
-        color: #a7b1c2;
-    }
+    .nav-section-title { display:block; padding:14px 20px 6px; font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:#a7b1c2; }
+    #side-menu > .nav-section-group { border:0; background:transparent; }
+    #side-menu > .nav-section-group.active { border-left:0; background:transparent; }
+    #side-menu > .nav-section-group > a.nav-section-heading { position:relative; display:block; padding:0; color:#a7b1c2; background:transparent; }
+    #side-menu > .nav-section-group.active > a.nav-section-heading { color:#a7b1c2; }
+    .navbar-default #side-menu > .nav-section-group.active > a.nav-section-heading { margin:0!important; padding:0!important; border-radius:0; background:transparent; }
+    #side-menu > .nav-section-group > a.nav-section-heading:focus { outline:none; box-shadow:none; }
+    #side-menu > .nav-section-group > a.nav-section-heading:hover,#side-menu > .nav-section-group > a.nav-section-heading:focus { color:#fff; background:transparent; }
+    #side-menu > .nav-section-group > a.nav-section-heading .fa.arrow { position:absolute; top:17px; right:20px; margin:0; font-size:12px; }
+    #side-menu > .nav-section-group > .nav-second-level { padding:0; background:transparent; }
+    #side-menu > .nav-section-group > .nav-second-level > li > a { padding:12px 20px 12px 34px; }
+    #side-menu > .nav-section-group > .nav-second-level > li > a .fa { width:18px; margin-right:5px; }
+    #side-menu > .nav-section-group > .nav-second-level > li.active > a { margin:3px 0; padding-left:34px; border-radius:8px; }
 </style>
 
 <nav class="navbar-default navbar-static-side" role="navigation">
@@ -154,38 +170,35 @@
                                 return false;
                             }
 
-                            return ! isset($item['permission']) || $canAccess($item['permission']);
+                            $menu = collect(config('garden_menus'))->firstWhere('route', $item['route']);
+                            $permission = $menu['permission'] ?? ($item['permission'] ?? null);
+                            if (! $permission || $canAccess($permission)) return true;
+                            foreach (($item['children'] ?? []) as $child) {
+                                $childPermission = collect(config('garden_menus'))->firstWhere('route', $child['route'])['permission'] ?? null;
+                                if ($childPermission && $canAccess($childPermission)) return true;
+                            }
+                            return false;
                         });
                     @endphp
 
                     @if ($groupItems->isNotEmpty())
-                        <li class="nav-section-title">{{ $group['heading'] }}</li>
-                        @foreach ($groupItems as $item)
-                            @php $visibleMenus++; @endphp
-                            @php
-                                $childItems = collect($item['children'] ?? [])->filter(fn ($child) => Route::has($child['route']));
-                                $isChildActive = $childItems->contains(fn ($child) => request()->routeIs($child['route']));
-                                $isActive = request()->routeIs($item['route']) || $isChildActive;
-                            @endphp
-                            <li class="{{ $isActive ? 'active' : '' }}">
-                                <a href="{{ $childItems->isNotEmpty() ? '#' : route($item['route']) }}">
-                                    <i class="fa {{ $item['icon'] }}"></i>
-                                    <span class="nav-label">{{ $item['label'] }}</span>
-                                    @if ($childItems->isNotEmpty())
-                                        <span class="fa arrow"></span>
-                                    @endif
-                                </a>
-                                @if ($childItems->isNotEmpty())
-                                    <ul class="nav nav-second-level">
-                                        @foreach ($childItems as $child)
-                                            <li class="{{ request()->routeIs($child['route']) ? 'active' : '' }}">
-                                                <a href="{{ route($child['route']) }}">{{ $child['label'] }}</a>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                @endif
-                            </li>
-                        @endforeach
+                        @php $groupIsActive = $groupItems->contains(fn ($item) => request()->routeIs($item['route'])); @endphp
+                        @php $visibleMenus += $groupItems->count(); @endphp
+                        <li class="nav-section-group {{ $groupIsActive ? 'active' : '' }}" data-start-open="{{ $groupIsActive ? 'true' : 'false' }}">
+                            <a href="#" class="nav-section-heading" aria-expanded="{{ $groupIsActive ? 'true' : 'false' }}">
+                                <span class="nav-section-title">{{ $group['heading'] }}</span><span class="fa arrow"></span>
+                            </a>
+                            <ul class="nav nav-second-level {{ $groupIsActive ? 'in' : 'collapse' }}">
+                                @foreach ($groupItems as $item)
+                                    <li class="{{ request()->routeIs($item['route']) ? 'active' : '' }}">
+                                        <a href="{{ route($item['route']) }}">
+                                            <i class="fa {{ $item['icon'] ?? 'fa-circle-o' }}"></i>
+                                            <span class="nav-label">{{ $item['label'] }}</span>
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </li>
                     @endif
                 @endforeach
 

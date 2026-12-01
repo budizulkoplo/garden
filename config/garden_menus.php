@@ -1,0 +1,25 @@
+<?php
+
+return [
+    ['group' => 'Penjualan', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'garden.dashboard', 'icon' => 'fa-th-large'],
+    ['group' => 'Penjualan', 'label' => 'Kasir POS', 'route' => 'pos.index', 'permission' => 'garden.pos', 'icon' => 'fa-shopping-cart'],
+    ['group' => 'Penjualan', 'label' => 'Pre-order', 'route' => 'preorders.index', 'permission' => 'garden.preorders', 'icon' => 'fa-calendar-check-o'],
+    ['group' => 'Laporan', 'label' => 'Laporan Ringkasan', 'route' => 'reports.index', 'permission' => 'garden.reports', 'icon' => 'fa-line-chart'],
+    ['group' => 'Laporan', 'label' => 'Laporan Penjualan', 'route' => 'reports.sales', 'permission' => 'garden.reports.sales', 'icon' => 'fa-bar-chart'],
+    ['group' => 'Laporan', 'label' => 'Laporan Persediaan', 'route' => 'reports.inventory', 'permission' => 'garden.reports.inventory', 'icon' => 'fa-archive'],
+    ['group' => 'Laporan', 'label' => 'Laporan Pembelian', 'route' => 'reports.purchases', 'permission' => 'garden.reports.purchases', 'icon' => 'fa-file-text-o'],
+    ['group' => 'Data Unit', 'label' => 'Produk & Stok', 'route' => 'products.index', 'permission' => 'garden.products', 'icon' => 'fa-cubes'],
+    ['group' => 'Data Unit', 'label' => 'Customer', 'route' => 'customers.index', 'permission' => 'garden.customers', 'icon' => 'fa-users'],
+    ['group' => 'Persediaan', 'label' => 'Bahan Baku', 'route' => 'ingredients.index', 'permission' => 'garden.ingredients', 'icon' => 'fa-leaf'],
+    ['group' => 'Persediaan', 'label' => 'Belanja Stok', 'route' => 'purchases.index', 'permission' => 'garden.purchases', 'icon' => 'fa-cart-plus'],
+    ['group' => 'Persediaan', 'label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'permission' => 'garden.inventory', 'icon' => 'fa-exchange'],
+    ['group' => 'Persediaan', 'label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'permission' => 'garden.stock-opnames', 'icon' => 'fa-check-square-o'],
+    ['group' => 'HRIS', 'label' => 'Pegawai', 'route' => 'hris.employees.index', 'permission' => 'garden.hris.employees', 'icon' => 'fa-id-card-o'],
+    ['group' => 'HRIS', 'label' => 'Jam Kerja', 'route' => 'hris.work-hours.index', 'permission' => 'garden.hris.work-hours', 'icon' => 'fa-clock-o'],
+    ['group' => 'HRIS', 'label' => 'Data Absensi', 'route' => 'hris.attendance.index', 'permission' => 'garden.hris.attendance', 'icon' => 'fa-check-square-o'],
+    ['group' => 'HRIS', 'label' => 'Jadwal Kerja', 'route' => 'hris.schedules.index', 'permission' => 'garden.hris.schedules', 'icon' => 'fa-calendar'],
+    ['group' => 'HRIS', 'label' => 'Pengajuan Izin', 'route' => 'hris.leave-requests.index', 'permission' => 'garden.hris.leave-requests', 'icon' => 'fa-calendar-check-o'],
+    ['group' => 'HRIS', 'label' => 'Master Gaji', 'route' => 'hris.salary-masters.index', 'permission' => 'garden.hris.salary-masters', 'icon' => 'fa-money'],
+    ['group' => 'HRIS', 'label' => 'Payroll', 'route' => 'hris.payroll.index', 'permission' => 'garden.hris.payroll', 'icon' => 'fa-briefcase'],
+    ['group' => 'HRIS', 'label' => 'Bonus', 'route' => 'hris.bonuses.index', 'permission' => 'garden.hris.bonuses', 'icon' => 'fa-gift'],
+];

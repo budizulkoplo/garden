@@ -8,6 +8,8 @@ use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\PosPreOrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\RoleManagementController;
+use App\Http\Controllers\HrisController;
 
 /*
 LOGIN
@@ -19,7 +21,7 @@ Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 /*
 PROTECTED
 */
-Route::middleware(['checklogin', 'companyunit'])->group(function () {
+Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function () {
 
     Route::get('/', [DashboardController::class, 'index'])->name('main');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -54,6 +56,21 @@ Route::middleware(['checklogin', 'companyunit'])->group(function () {
     Route::get('/laporan/persediaan', [ModuleController::class, 'inventoryReport'])->name('reports.inventory');
     Route::get('/laporan/pembelian', [ModuleController::class, 'purchaseReport'])->name('reports.purchases');
 
+    Route::prefix('hris')->name('hris.')->group(function () {
+        Route::get('/pegawai', [HrisController::class, 'employees'])->name('employees.index');
+        Route::post('/pegawai', [HrisController::class, 'storeEmployee'])->name('employees.store');
+        Route::post('/pegawai/{employee}', [HrisController::class, 'updateEmployee'])->name('employees.update');
+        Route::delete('/pegawai/{employee}', [HrisController::class, 'destroyEmployee'])->name('employees.destroy');
+        Route::get('/jam-kerja', [HrisController::class, 'section'])->defaults('module', 'work-hours')->name('work-hours.index');
+        Route::get('/absensi', [HrisController::class, 'attendance'])->name('attendance.index');
+        Route::get('/absensi/data', [HrisController::class, 'attendanceData'])->name('attendance.data');
+        Route::get('/jadwal-kerja', [HrisController::class, 'section'])->defaults('module', 'schedules')->name('schedules.index');
+        Route::get('/pengajuan-izin', [HrisController::class, 'section'])->defaults('module', 'leave-requests')->name('leave-requests.index');
+        Route::get('/master-gaji', [HrisController::class, 'section'])->defaults('module', 'salary-masters')->name('salary-masters.index');
+        Route::get('/payroll', [HrisController::class, 'section'])->defaults('module', 'payroll')->name('payroll.index');
+        Route::get('/bonus', [HrisController::class, 'section'])->defaults('module', 'bonuses')->name('bonuses.index');
+    });
+
     Route::middleware('systemadmin')->group(function () {
         Route::get('/company-units', [CompanyUnitController::class, 'index'])->name('company-units.index');
         Route::post('/company-units', [CompanyUnitController::class, 'store'])->name('company-units.store');
@@ -62,6 +79,13 @@ Route::middleware(['checklogin', 'companyunit'])->group(function () {
         Route::post('/users', [CompanyUnitController::class, 'storeUser'])->name('users.store');
         Route::post('/users/{user}/unit', [CompanyUnitController::class, 'assignUser'])->name('users.assign');
         Route::post('/users/{user}/system-admin', [CompanyUnitController::class, 'setSystemAdmin'])->name('users.system-admin');
+        Route::post('/users/{user}/roles', [CompanyUnitController::class, 'syncUserRoles'])->name('users.roles');
+        Route::get('/master/roles', [RoleManagementController::class, 'index'])->name('roles.index');
+        Route::post('/master/roles', [RoleManagementController::class, 'store'])->name('roles.store');
+        Route::post('/master/roles/{role}', [RoleManagementController::class, 'update'])->name('roles.update');
+        Route::delete('/master/roles/{role}', [RoleManagementController::class, 'destroy'])->name('roles.destroy');
+        Route::get('/master/role-menus', [RoleManagementController::class, 'menus'])->name('role-menus.index');
+        Route::post('/master/role-menus/{role}', [RoleManagementController::class, 'updateMenus'])->name('role-menus.update');
     });
 
 });

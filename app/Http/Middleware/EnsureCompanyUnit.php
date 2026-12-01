@@ -8,7 +8,7 @@ class EnsureCompanyUnit
 {
     public function handle($request, Closure $next)
     {
-        if ($request->routeIs('company-units.*', 'users.*')) {
+        if ($request->routeIs('company-units.*', 'users.*', 'roles.*', 'role-menus.*')) {
             return $next($request);
         }
 

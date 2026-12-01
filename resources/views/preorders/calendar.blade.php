@@ -240,27 +240,29 @@
                 @csrf
                 <input type="hidden" name="order_type" id="preorderType" value="product">
                 <div class="preorder-modal-body">
-                    <div class="row">
+                    <div class="row preorder-customer-row">
                         <div class="col-md-6 form-group">
                             <label for="pickupAt">Tanggal dan waktu pengambilan</label>
                             <input type="datetime-local" name="pickup_at" id="pickupAt" class="form-control" required>
                         </div>
-                        <div class="col-md-6 form-group">
-                            <label for="preorderCustomer">Pilih customer terdaftar (opsional)</label>
-                            <select name="customer_id" id="preorderCustomer" class="form-control">
-                                <option value="">Customer baru</option>
-                                @foreach ($customers as $customer)
-                                    <option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}">{{ $customer->name }}{{ $customer->phone ? ' · ' . $customer->phone : '' }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label for="customerName">Nama customer</label>
-                            <input type="text" name="customer_name" id="customerName" class="form-control" maxlength="255" required>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label for="customerPhone">Nomor telepon</label>
-                            <input type="text" name="customer_phone" id="customerPhone" class="form-control" maxlength="50">
+                        <div class="col-md-6 form-group preorder-customer-section">
+                            <label>Customer</label>
+                            <input type="hidden" name="customer_mode" id="preorderCustomerMode" value="new">
+                            <input type="hidden" name="customer_id" id="preorderCustomerId" value="">
+                            <div class="preorder-customer-switch" role="tablist" aria-label="Pilih customer">
+                                <button type="button" class="is-active" data-preorder-customer-mode="new" role="tab" aria-selected="true"><i class="fa fa-plus"></i> Customer baru</button>
+                                <button type="button" data-preorder-customer-mode="existing" role="tab" aria-selected="false">Existing</button>
+                            </div>
+                            <div id="preorderNewCustomerPanel">
+                                <div class="form-group"><label for="customerName">Nama customer</label><input type="text" name="customer_name" id="customerName" class="form-control" maxlength="255" required></div>
+                                <div class="form-group"><label for="customerPhone">Nomor telepon</label><input type="text" name="customer_phone" id="customerPhone" class="form-control" maxlength="50" required></div>
+                                <div class="form-group"><label for="customerAddress">Alamat</label><textarea name="customer_address" id="customerAddress" class="form-control" rows="2" maxlength="2000" required></textarea></div>
+                            </div>
+                            <div id="preorderExistingCustomerPanel" class="preorder-existing-customer" hidden>
+                                <input type="search" id="preorderCustomerSearch" class="form-control" placeholder="Cari nama atau nomor telepon..." aria-label="Cari customer pre-order">
+                                <div id="preorderCustomerPicker" class="preorder-customer-grid"></div>
+                                <small id="preorderCustomerHint" class="text-muted">Pilih customer dari daftar.</small>
+                            </div>
                         </div>
                     </div>
 
@@ -396,6 +398,15 @@
         .preorder-type-switch { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
         .preorder-type-switch button { min-height:44px; border:1px solid #dce9e2; border-radius:9px; background:#fff; color:#43584d; font-weight:600; }
         .preorder-type-switch button.is-active { border-color:#07845f; background:#eaf8f1; color:#087f5b; box-shadow:inset 0 0 0 1px #07845f; }
+        .preorder-customer-switch { display:flex; gap:6px; margin:0 0 8px; }
+        .preorder-customer-switch button { min-height:36px; padding:7px 10px; border:1px solid #dce9e2; border-radius:8px; background:#fff; color:#43584d; }
+        .preorder-customer-switch button.is-active { border-color:#07845f; background:#eaf8f1; color:#087f5b; font-weight:600; }
+        .preorder-existing-customer { padding:8px; border:1px solid #e5eee9; border-radius:8px; background:#fbfdfc; }
+        .preorder-customer-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:6px; max-height:130px; overflow:auto; margin:7px 0; }
+        .preorder-customer-option { min-width:0; padding:7px 9px; border:1px solid #e1ebe5; border-radius:7px; background:#fff; text-align:left; }
+        .preorder-customer-option.is-selected { border-color:#07845f; background:#eaf8f1; }
+        .preorder-customer-option strong,.preorder-customer-option small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .preorder-customer-option small { margin-top:3px; color:#71827a; }
         .preorder-item-row { display:grid; grid-template-columns:minmax(0,1fr) 110px 38px; gap:9px; align-items:center; margin-bottom:8px; padding:9px; background:#f7faf8; border:1px solid #e5eee9; border-radius:8px; }
         .preorder-item-row .form-group { margin:0; }
         .preorder-item-summary { min-width:0; }
@@ -436,10 +447,21 @@
             ])->values()) }};
             const month = {{ $selectedMonth }};
             const year = {{ $selectedYear }};
+            const customers = {{ \Illuminate\Support\Js::from($customers->map(fn ($customer) => [
+                'id' => $customer->id,
+                'name' => $customer->name,
+                'phone' => $customer->phone,
+                'address' => $customer->address,
+            ])->values()) }};
             const calendar = document.getElementById('preorderCalendar');
             const modal = document.getElementById('preorderModal');
             const form = document.getElementById('preorderForm');
             const preorderTypeInput = document.getElementById('preorderType');
+            const preorderCustomerMode = document.getElementById('preorderCustomerMode');
+            const preorderCustomerId = document.getElementById('preorderCustomerId');
+            const customerNameInput = document.getElementById('customerName');
+            const customerPhoneInput = document.getElementById('customerPhone');
+            const customerAddressInput = document.getElementById('customerAddress');
             const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
             const statusLabels = {
                 reserved: 'Menunggu konfirmasi',
@@ -560,6 +582,37 @@
                 return String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
             }
 
+            function renderPreorderCustomerPicker() {
+                const query = document.getElementById('preorderCustomerSearch').value.trim().toLocaleLowerCase('id');
+                const holder = document.getElementById('preorderCustomerPicker');
+                const matches = customers.filter((customer) => `${customer.name} ${customer.phone || ''} ${customer.address || ''}`.toLocaleLowerCase('id').includes(query));
+                holder.innerHTML = matches.map((customer) => `
+                    <button type="button" class="preorder-customer-option ${Number(preorderCustomerId.value) === Number(customer.id) ? 'is-selected' : ''}" data-preorder-customer-id="${customer.id}">
+                        <strong>${escapeHtml(customer.name)}</strong><small>${escapeHtml(customer.phone || 'Tanpa nomor telepon')} · ${escapeHtml(customer.address || 'Alamat belum diisi')}</small>
+                    </button>
+                `).join('') || '<small class="text-muted">Customer tidak ditemukan.</small>';
+            }
+
+            function setPreorderCustomerMode(mode) {
+                const isExisting = mode === 'existing';
+                preorderCustomerMode.value = mode;
+                document.getElementById('preorderExistingCustomerPanel').hidden = !isExisting;
+                document.getElementById('preorderNewCustomerPanel').hidden = isExisting;
+                customerNameInput.disabled = isExisting;
+                customerPhoneInput.disabled = isExisting;
+                customerAddressInput.disabled = isExisting;
+                customerNameInput.required = !isExisting;
+                customerPhoneInput.required = !isExisting;
+                customerAddressInput.required = !isExisting;
+                if (!isExisting) preorderCustomerId.value = '';
+                if (isExisting) renderPreorderCustomerPicker();
+                document.querySelectorAll('[data-preorder-customer-mode]').forEach((button) => {
+                    const active = button.dataset.preorderCustomerMode === mode;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+            }
+
             function renderProductCategories() {
                 const categories = ['Semua', ...new Set(products.map((product) => product.category || 'Lainnya'))];
                 const tabs = document.getElementById('preorderCategoryTabs');
@@ -624,6 +677,7 @@
 
             function openModal(date) {
                 form.reset();
+                setPreorderCustomerMode('new');
                 setPreorderType('product');
                 const now = new Date();
                 const defaultPickup = new Date(`${date}T12:00:00`);
@@ -732,10 +786,25 @@
             document.addEventListener('keydown', (event) => {
                 if (event.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
             });
-            document.getElementById('preorderCustomer').addEventListener('change', function () {
-                const option = this.options[this.selectedIndex];
-                document.getElementById('customerName').value = option.dataset.name || '';
-                document.getElementById('customerPhone').value = option.dataset.phone || '';
+            document.querySelectorAll('[data-preorder-customer-mode]').forEach((button) => {
+                button.addEventListener('click', () => setPreorderCustomerMode(button.dataset.preorderCustomerMode));
+            });
+            document.getElementById('preorderCustomerSearch').addEventListener('input', renderPreorderCustomerPicker);
+            document.getElementById('preorderCustomerPicker').addEventListener('click', (event) => {
+                const option = event.target.closest('[data-preorder-customer-id]');
+                if (!option) return;
+                preorderCustomerId.value = option.dataset.preorderCustomerId;
+                renderPreorderCustomerPicker();
+                const customer = customers.find((item) => Number(item.id) === Number(preorderCustomerId.value));
+                document.getElementById('preorderCustomerHint').textContent = customer
+                    ? `Dipilih: ${customer.name}${customer.phone ? ' · ' + customer.phone : ''}`
+                    : 'Pilih customer dari daftar.';
+            });
+            form.addEventListener('submit', (event) => {
+                if (preorderCustomerMode.value === 'existing' && !preorderCustomerId.value) {
+                    event.preventDefault();
+                    if (window.toastr) window.toastr.error('Pilih customer dari daftar terlebih dahulu.');
+                }
             });
 
             renderProductCategories();

@@ -47,7 +47,7 @@
     </div>
     <!-- End wrapper-->
 
-<script src="{!! asset('js/app.js') !!}" type="text/javascript"></script>
+<script src="{!! asset('js/app.js') . '?v=' . filemtime(public_path('js/app.js')) !!}" type="text/javascript"></script>
 <script src="{{ asset('js/plugins/metisMenu/jquery.metisMenu.js') }}"></script>
 <script src="{{ asset('js/plugins/select2/select2.full.min.js') }}"></script>
 <script src="{{ asset('js/plugins/dataTables/datatables.min.js') }}"></script>
@@ -215,10 +215,6 @@
         }
 
         window.jQuery(function ($) {
-            if ($.fn && $.fn.metisMenu) {
-                $('#side-menu').metisMenu();
-            }
-
             const searchInput = document.getElementById('menuSearch');
             const searchResultCount = document.getElementById('searchResultCount');
 
@@ -242,8 +238,13 @@
 
                                 const submenu = item.querySelector('.nav-second-level');
                                 if (submenu) {
-                                    submenu.style.display = 'none';
-                                    submenu.classList.remove('in');
+                                    const startOpen = item.dataset.startOpen === 'true';
+                                    submenu.classList.remove('collapsing');
+                                    submenu.classList.toggle('in', startOpen);
+                                    submenu.classList.toggle('collapse', !startOpen);
+                                    submenu.style.height = '';
+                                    item.classList.toggle('active', startOpen);
+                                    item.querySelector('.nav-section-heading')?.setAttribute('aria-expanded', startOpen ? 'true' : 'false');
                                 }
                             } else if (menuText.includes(keyword)) {
                                 item.style.display = '';
@@ -251,8 +252,11 @@
 
                                 const submenu = item.querySelector('.nav-second-level');
                                 if (submenu) {
-                                    submenu.style.display = 'block';
-                                    submenu.classList.add('in');
+                                    submenu.classList.remove('collapsing');
+                                    submenu.classList.add('collapse', 'in');
+                                    submenu.style.height = '';
+                                    item.classList.add('active');
+                                    item.querySelector('.nav-section-heading')?.setAttribute('aria-expanded', 'true');
                                 }
                             } else {
                                 item.style.display = 'none';
@@ -267,27 +271,6 @@
                     }, 100);
                 });
             }
-
-            $('#side-menu li a').on('click', function (event) {
-                if ($(this).find('.fa.arrow').length === 0) {
-                    return;
-                }
-
-                const arrow = $(this).find('.fa.arrow');
-                const submenu = $(this).parent().find('.nav-second-level');
-
-                if (submenu.length > 0 && !$(this).attr('data-toggle')) {
-                    event.preventDefault();
-
-                    if (submenu.hasClass('in')) {
-                        submenu.removeClass('in').css('display', 'none');
-                        arrow.css('transform', 'rotate(0deg)');
-                    } else {
-                        submenu.addClass('in').css('display', 'block');
-                        arrow.css('transform', 'rotate(90deg)');
-                    }
-                }
-            });
 
             $('.js-select2').each(function () {
                 const $element = $(this);

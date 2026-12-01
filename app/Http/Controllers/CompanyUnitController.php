@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 use RuntimeException;
 
 class CompanyUnitController extends Controller
@@ -19,7 +20,8 @@ class CompanyUnitController extends Controller
     {
         return view('company-units.index', [
             'units' => CompanyUnit::query()->withCount('users')->orderBy('name')->get(),
-            'users' => User::query()->with('companyUnit')->orderBy('name')->get(),
+            'users' => User::query()->with(['companyUnit', 'roles'])->orderBy('name')->get(),
+            'roles' => Role::query()->where('guard_name', 'web')->orderBy('name')->get(),
         ]);
     }
 
@@ -110,6 +112,8 @@ class CompanyUnitController extends Controller
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
             'is_system_admin' => ['nullable', 'boolean'],
+            'roles' => ['required_unless:is_system_admin,1', 'array', 'min:1'],
+            'roles.*' => ['integer', Rule::exists('roles', 'id')->where('guard_name', 'web')],
             'company_unit_id' => [
                 'nullable',
                 'required_unless:is_system_admin,1',
@@ -120,7 +124,7 @@ class CompanyUnitController extends Controller
 
         $isSystemAdmin = (bool) ($validated['is_system_admin'] ?? false);
 
-        User::query()->create([
+        $user = User::query()->create([
             'name' => $validated['name'],
             'username' => $validated['username'],
             'email' => $validated['email'] ?? null,
@@ -130,8 +134,23 @@ class CompanyUnitController extends Controller
             'is_active' => true,
             'is_system_admin' => $isSystemAdmin,
         ]);
+        if (! $isSystemAdmin) {
+            $user->syncRoles(Role::query()->where('guard_name', 'web')->whereIn('id', $validated['roles'] ?? [])->get());
+        }
 
         return back()->with('success', $isSystemAdmin ? 'Akun admin sistem berhasil dibuat.' : 'Akun pengguna berhasil dibuat.');
+    }
+
+    public function syncUserRoles(Request $request, User $user): RedirectResponse
+    {
+        abort_if($user->is_system_admin, 422, 'Role menu tidak berlaku untuk admin sistem.');
+        $validated = $request->validate([
+            'roles' => ['nullable', 'array'],
+            'roles.*' => ['integer', Rule::exists('roles', 'id')->where('guard_name', 'web')],
+        ]);
+        $user->syncRoles(Role::query()->where('guard_name', 'web')->whereIn('id', $validated['roles'] ?? [])->get());
+
+        return back()->with('success', 'Role pengguna berhasil diperbarui.');
     }
 
     public function setSystemAdmin(Request $request, User $user): RedirectResponse

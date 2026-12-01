@@ -94,14 +94,17 @@ class PosPreOrderController extends Controller
         $unitId = (int) $request->session()->get('company_unit_id');
         $validated = $request->validate([
             'order_type' => ['required', Rule::in(['product'])],
+            'customer_mode' => ['required', Rule::in(['existing', 'new'])],
             'pickup_at' => ['required', 'date', 'after_or_equal:now'],
             'customer_id' => [
+                'required_if:customer_mode,existing',
                 'nullable',
                 'integer',
-                Rule::exists('customers', 'id')->where('company_unit_id', $unitId),
+                Rule::exists('customers', 'id')->where('company_unit_id', $unitId)->where('is_active', true),
             ],
-            'customer_name' => ['required_without:customer_id', 'nullable', 'string', 'max:255'],
-            'customer_phone' => ['nullable', 'string', 'max:50'],
+            'customer_name' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:255'],
+            'customer_phone' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:50'],
+            'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', 'in:cash,transfer,card,qris,ewallet'],
@@ -182,8 +185,8 @@ class PosPreOrderController extends Controller
             }
 
             $customer = null;
-            if (! empty($validated['customer_id'])) {
-                $customer = Customer::query()->find((int) $validated['customer_id']);
+            if ($validated['customer_mode'] === 'existing') {
+                $customer = Customer::query()->where('is_active', true)->find((int) $validated['customer_id']);
                 if (! $customer) {
                     throw ValidationException::withMessages([
                         'customer_id' => 'Customer tidak tersedia pada unit toko ini.',
@@ -193,6 +196,7 @@ class PosPreOrderController extends Controller
                 $customer = Customer::query()->create([
                     'name' => $validated['customer_name'],
                     'phone' => $validated['customer_phone'] ?? null,
+                    'address' => $validated['customer_address'],
                     'is_active' => true,
                 ]);
             }
@@ -335,10 +339,12 @@ class PosPreOrderController extends Controller
         $unitId = (int) $request->session()->get('company_unit_id');
         $validated = $request->validate([
             'order_type' => ['required', Rule::in(['custom'])],
+            'customer_mode' => ['required', Rule::in(['existing', 'new'])],
             'pickup_at' => ['required', 'date', 'after_or_equal:now'],
-            'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')->where('company_unit_id', $unitId)],
-            'customer_name' => ['required_without:customer_id', 'nullable', 'string', 'max:255'],
-            'customer_phone' => ['nullable', 'string', 'max:50'],
+            'customer_id' => ['required_if:customer_mode,existing', 'nullable', 'integer', Rule::exists('customers', 'id')->where('company_unit_id', $unitId)->where('is_active', true)],
+            'customer_name' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:255'],
+            'customer_phone' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:50'],
+            'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
             'custom_title' => ['required', 'string', 'max:255'],
             'custom_description' => ['required', 'string', 'max:5000'],
             'custom_specifications' => ['required', 'string', 'max:5000'],
@@ -366,11 +372,12 @@ class PosPreOrderController extends Controller
         $pickupAt = Carbon::parse($validated['pickup_at']);
         DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $subtotal, $discount, $total, $downPayment): void {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
-            $customer = ! empty($validated['customer_id'])
-                ? Customer::query()->findOrFail((int) $validated['customer_id'])
+            $customer = $validated['customer_mode'] === 'existing'
+                ? Customer::query()->where('is_active', true)->findOrFail((int) $validated['customer_id'])
                 : Customer::query()->create([
                     'name' => $validated['customer_name'],
                     'phone' => $validated['customer_phone'] ?? null,
+                    'address' => $validated['customer_address'],
                     'is_active' => true,
                 ]);
             $sequence = PosPreOrder::query()->whereDate('pickup_at', $pickupAt->toDateString())->count() + 1;
