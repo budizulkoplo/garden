@@ -14,7 +14,7 @@
                         </div>
                         <div class="product-list-actions">
                             <a class="btn btn-default btn-sm" href="{{ route('inventory.movements') }}"><i class="fa fa-exchange"></i> Mutasi stok</a>
-                            <button class="btn btn-primary btn-sm" type="button" data-open-form="productFormPanel" data-mode="create">
+                            <button class="btn btn-primary btn-sm" type="button" data-open-modal="productFormPanel" data-mode="create">
                                 <i class="fa fa-plus"></i> Produk baru
                             </button>
                         </div>
@@ -60,7 +60,7 @@
                                         <button
                                             class="btn btn-xs btn-default js-edit-product"
                                             type="button"
-                                            data-open-form="productFormPanel"
+                                            data-open-modal="productFormPanel"
                                             data-mode="edit"
                                             data-product-id="{{ $product->id }}"
                                         >Ubah</button>
@@ -82,14 +82,15 @@
         </div>
     </div>
 
-    <section id="productFormPanel" class="inventory-form-panel" hidden aria-labelledby="productModalTitle">
+    <div id="productFormPanel" class="simple-modal-overlay" aria-hidden="true">
+        <div class="simple-modal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
                 <form id="productForm" method="POST" action="{{ route('products.store') }}" data-create-action="{{ route('products.store') }}" data-update-base="{{ url('/produk') }}">
                     @csrf
-                    <div class="inventory-form-heading">
+                    <div class="simple-modal-head">
                         <div><h4 id="productModalTitle">Produk baru</h4><p class="text-muted">Isi informasi produk dan stok unit aktif.</p></div>
-                        <button type="button" class="btn btn-default btn-sm" data-close-form="productFormPanel">Tutup</button>
+                        <button type="button" class="simple-modal-close" data-close-modal="productFormPanel" aria-label="Tutup">&times;</button>
                     </div>
-                    <div>
+                    <div class="simple-modal-body">
                         <div class="row">
                             <div class="col-md-6 form-group">
                                 <label for="productName">Nama produk</label>
@@ -156,26 +157,23 @@
                             </div>
                         </div>
                     </div>
-                    <div class="inventory-form-footer">
-                        <button type="button" class="btn btn-default" data-close-form="productFormPanel">Batal</button>
+                    <div class="simple-modal-footer">
+                        <button type="button" class="btn btn-default" data-close-modal="productFormPanel">Batal</button>
                         <button type="submit" class="btn btn-primary">Simpan produk</button>
                     </div>
                 </form>
-    </section>
+        </div>
+    </div>
 @endsection
 
 @section('scripts')
     @parent
     <style>
         .product-list-heading,.product-list-actions,.recipe-editor-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-        .product-list-heading h5 { margin-bottom:4px; }
+        .product-list-heading > div { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+        .product-list-heading h5 { display:block; float:none; margin:0; }
+        .product-list-heading > div > small { display:block; }
         .product-list-actions { flex-wrap:wrap; }
-        .inventory-form-panel { padding:18px; margin:0 0 20px; border:1px solid #dfece5; border-radius:10px; background:#fff; box-shadow:0 4px 18px rgba(6,78,59,.045); }
-        .inventory-form-heading,.inventory-form-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-        .inventory-form-heading { margin-bottom:16px; }
-        .inventory-form-heading h4 { margin:0 0 5px; color:#065f46; }
-        .inventory-form-heading p { margin:0; }
-        .inventory-form-footer { justify-content:flex-end; padding-top:14px; border-top:1px solid #e8f0ec; }
         .product-recipe-summary { display:block; margin-top:4px; color:#71827a; white-space:normal; }
         .product-actions { display:flex; align-items:center; gap:5px; }
         .product-actions form { margin:0; }
@@ -185,8 +183,7 @@
         .recipe-row { display:grid; grid-template-columns:minmax(0,1fr) 150px 40px; align-items:end; gap:8px; margin-bottom:8px; }
         .recipe-row .form-group { margin:0; }
         @media (max-width:600px) {
-            .product-list-heading,.recipe-editor-heading,.inventory-form-heading { align-items:flex-start; flex-direction:column; }
-            .inventory-form-panel { padding:12px; }
+            .product-list-heading,.recipe-editor-heading { align-items:flex-start; flex-direction:column; }
             .recipe-row { grid-template-columns:minmax(0,1fr) 95px 36px; gap:5px; }
             .product-actions { flex-wrap:wrap; }
         }
@@ -328,7 +325,7 @@
                 costSummary.hidden = true;
             }
 
-            document.querySelectorAll('[data-open-form="productFormPanel"]').forEach((button) => {
+            document.querySelectorAll('[data-open-modal="productFormPanel"]').forEach((button) => {
                 button.addEventListener('click', function () {
                     resetForm();
                     if (button.dataset.mode !== 'edit') return;

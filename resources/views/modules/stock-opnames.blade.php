@@ -26,7 +26,9 @@
                                 <table class="table table-bordered table-hover opname-count-table">
                                     <thead><tr><th>Jenis</th><th>Barang</th><th>Stok sistem</th><th>Stok fisik</th></tr></thead>
                                     <tbody>
-                                    @php($itemIndex = 0)
+                                    @php
+                                        $itemIndex = 0;
+                                    @endphp
                                     @foreach ($ingredients as $ingredient)
                                         <tr>
                                             <td><span class="label label-success">Bahan baku</span></td>
@@ -38,7 +40,9 @@
                                                 <input type="number" name="items[{{ $itemIndex }}][actual_stock]" min="0" max="99999999999.999" step="0.001" class="form-control" required>
                                             </td>
                                         </tr>
-                                        @php($itemIndex++)
+                                        @php
+                                            $itemIndex++;
+                                        @endphp
                                     @endforeach
                                     @foreach ($products as $product)
                                         <tr>
@@ -51,7 +55,9 @@
                                                 <input type="number" name="items[{{ $itemIndex }}][actual_stock]" min="0" max="99999999999.999" step="0.001" class="form-control" required>
                                             </td>
                                         </tr>
-                                        @php($itemIndex++)
+                                        @php
+                                            $itemIndex++;
+                                        @endphp
                                     @endforeach
                                     @if ($itemIndex === 0)
                                         <tr><td colspan="4" class="text-center text-muted">Belum ada stok aktif yang dapat dihitung.</td></tr>
@@ -101,7 +107,9 @@
     @parent
     <style>
         .inventory-list-heading,.inventory-form-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-        .inventory-list-heading h5 { margin-bottom:4px; }
+        .inventory-list-heading > div { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+        .inventory-list-heading h5 { float:none; margin:0; }
+        .inventory-list-heading > div > small { display:block; }
         .inventory-form-panel { padding:18px; margin:0 0 24px; border:1px solid #dfece5; border-radius:10px; background:#fbfefc; }
         .inventory-form-heading { margin-bottom:16px; }
         .inventory-form-heading h4 { margin:0 0 5px; color:#065f46; }

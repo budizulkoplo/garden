@@ -153,11 +153,32 @@ class MultiUnitPosTest extends TestCase
             'purchases.index',
             'inventory.movements',
             'stock-opnames.index',
+            'reports.index',
+            'reports.sales',
+            'reports.inventory',
+            'reports.purchases',
         ] as $routeName) {
             $this->withSession($session)
                 ->get(route($routeName))
                 ->assertOk();
         }
+    }
+
+    public function test_new_stocktake_period_shows_system_stock_for_all_tracked_inventory(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-COUNT-1', 'Kardus', 12, 4);
+        $product = Product::query()->create($this->productData($firstUnit, 'COUNT-1', 'Produk Langsung'));
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->get(route('stock-opnames.index'))
+            ->assertOk()
+            ->assertSee('Mulai periode baru')
+            ->assertSee($ingredient->name)
+            ->assertSee($product->name)
+            ->assertSee('items[0][actual_stock]', false)
+            ->assertSee('12')
+            ->assertSee('10');
     }
 
     public function test_preorder_calendar_renders_for_the_active_unit(): void

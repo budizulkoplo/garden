@@ -67,8 +67,44 @@
     }
 
     document.addEventListener('click', function (event) {
-        const openButton = event.target.closest('[data-open-form]');
-        const closeButton = event.target.closest('[data-close-form]');
+        const clickTarget = event.target instanceof Element ? event.target : null;
+        if (!clickTarget) {
+            return;
+        }
+
+        const modalOpenButton = clickTarget.closest('[data-open-modal]');
+        const modalCloseButton = clickTarget.closest('[data-close-modal]');
+        const modalId = modalOpenButton
+            ? modalOpenButton.dataset.openModal
+            : (modalCloseButton ? modalCloseButton.dataset.closeModal : null);
+        if (modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                if (modalOpenButton) {
+                    document.querySelectorAll('.simple-modal-overlay.is-open').forEach((openModal) => {
+                        openModal.classList.remove('is-open');
+                        openModal.setAttribute('aria-hidden', 'true');
+                    });
+                    modal._returnFocusElement = modalOpenButton;
+                    modal.classList.add('is-open');
+                    modal.setAttribute('aria-hidden', 'false');
+                    const firstInput = modal.querySelector('input:not([type="hidden"]), select, textarea');
+                    if (firstInput) {
+                        firstInput.focus();
+                    }
+                } else {
+                    modal.classList.remove('is-open');
+                    modal.setAttribute('aria-hidden', 'true');
+                    if (modal._returnFocusElement) {
+                        modal._returnFocusElement.focus();
+                    }
+                }
+            }
+            return;
+        }
+
+        const openButton = clickTarget.closest('[data-open-form]');
+        const closeButton = clickTarget.closest('[data-close-form]');
         const targetId = openButton
             ? openButton.dataset.openForm
             : (closeButton ? closeButton.dataset.closeForm : null);
@@ -84,6 +120,32 @@
         panel.hidden = Boolean(closeButton);
         if (openButton) {
             panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+
+    document.addEventListener('click', function (event) {
+        const overlay = event.target instanceof Element ? event.target.closest('.simple-modal-overlay.is-open') : null;
+        if (overlay && event.target === overlay) {
+            overlay.classList.remove('is-open');
+            overlay.setAttribute('aria-hidden', 'true');
+            if (overlay._returnFocusElement) {
+                overlay._returnFocusElement.focus();
+            }
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') {
+            return;
+        }
+
+        const modal = document.querySelector('.simple-modal-overlay.is-open');
+        if (modal) {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            if (modal._returnFocusElement) {
+                modal._returnFocusElement.focus();
+            }
         }
     });
 

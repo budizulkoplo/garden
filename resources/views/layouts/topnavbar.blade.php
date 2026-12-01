@@ -22,9 +22,11 @@
                     <img src="{{ $activeCompanyUnit->logo_url }}" alt="{{ $activeCompanyUnit->name }} logo">
                 @endif
                 <span class="garden-system-brand-copy">
-                    <strong>Garden System</strong>
                     @if ($activeCompanyUnit)
-                        <small>{{ $activeCompanyUnit->name }}</small>
+                        <strong>{{ $activeCompanyUnit->name }}</strong>
+                        <small>Garden System</small>
+                    @else
+                        <strong>Garden System</strong>
                     @endif
                 </span>
             </a>
@@ -77,13 +79,23 @@
     .garden-system-brand-copy {
         display: flex;
         flex-direction: column;
-        gap: 3px;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .garden-system-brand-copy strong {
+        overflow: hidden;
+        font-size: 16px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .garden-system-brand-copy small {
         color: #b7d8ca;
-        font-size: 11px;
+        font-size: 10px;
         font-weight: 500;
+        line-height: 1.1;
     }
 
     .garden-system-brand img {
@@ -96,7 +108,6 @@
         .garden-system-brand {
             gap: 5px;
             padding: 5px 6px;
-            font-size: 12px;
         }
 
         .garden-system-brand img {
@@ -106,6 +117,11 @@
 
         .garden-system-brand-copy small {
             display: none;
+        }
+
+        .garden-system-brand-copy strong {
+            max-width: 145px;
+            font-size: 14px;
         }
     }
 </style>

@@ -8,7 +8,7 @@
             <div class="ibox">
                 <div class="ibox-title unit-list-heading">
                     <div><h5>Unit Toko</h5><small class="text-muted">Kelola profil, logo, dan akses unit Garden System.</small></div>
-                    <button class="btn btn-primary btn-sm" type="button" data-toggle="modal" data-target="#createUnitModal"><i class="fa fa-plus"></i> Tambah unit</button>
+                    <button class="btn btn-primary btn-sm" type="button" data-open-modal="createUnitPanel"><i class="fa fa-plus"></i> Tambah unit</button>
                 </div>
                 <div class="ibox-content">
                     <div class="unit-card-grid">
@@ -43,16 +43,14 @@
                                 @else
                                     <span></span>
                                 @endif
-                                <button class="btn btn-default btn-sm" type="button" data-toggle="modal" data-target="#editUnitModal{{ $unit->id }}"><i class="fa fa-pencil"></i> Ubah</button>
                             </div>
-                        </article>
-
-                        <div class="modal fade" id="editUnitModal{{ $unit->id }}" tabindex="-1" role="dialog" aria-labelledby="editUnitTitle{{ $unit->id }}">
-                            <div class="modal-dialog" role="document"><div class="modal-content">
+                            <button class="btn btn-default btn-sm unit-edit-trigger" type="button" data-open-modal="editUnitPanel{{ $unit->id }}"><i class="fa fa-pencil"></i> Ubah profil &amp; logo</button>
+                            <div id="editUnitPanel{{ $unit->id }}" class="simple-modal-overlay" aria-hidden="true">
+                                <div class="simple-modal" role="dialog" aria-modal="true" aria-labelledby="editUnitTitle{{ $unit->id }}">
                                 <form method="POST" action="{{ route('company-units.update', $unit) }}" enctype="multipart/form-data">
                                     @csrf
-                                    <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button><h4 class="modal-title" id="editUnitTitle{{ $unit->id }}">Ubah unit toko</h4></div>
-                                    <div class="modal-body">
+                                    <div class="simple-modal-head"><div><h4 id="editUnitTitle{{ $unit->id }}">Ubah unit toko</h4><p>Perbarui profil, status, dan logo unit.</p></div><button type="button" class="simple-modal-close" data-close-modal="editUnitPanel{{ $unit->id }}" aria-label="Tutup">&times;</button></div>
+                                    <div class="simple-modal-body">
                                         <div class="form-group"><label for="unitName{{ $unit->id }}">Nama unit</label><input id="unitName{{ $unit->id }}" name="name" class="form-control" value="{{ $unit->name }}" maxlength="255" required></div>
                                         <div class="row">
                                             <div class="col-sm-6 form-group"><label for="unitPhone{{ $unit->id }}">Telepon</label><input id="unitPhone{{ $unit->id }}" name="phone" class="form-control" value="{{ $unit->phone }}" maxlength="50"></div>
@@ -65,10 +63,11 @@
                                             <input id="unitLogo{{ $unit->id }}" name="logo" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control">
                                         </div>
                                     </div>
-                                    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button class="btn btn-primary" type="submit">Simpan perubahan</button></div>
+                                    <div class="simple-modal-footer"><button type="button" class="btn btn-default" data-close-modal="editUnitPanel{{ $unit->id }}">Batal</button><button class="btn btn-primary" type="submit">Simpan perubahan</button></div>
                                 </form>
-                            </div></div>
-                        </div>
+                                </div>
+                            </div>
+                        </article>
                     @empty
                         <div class="unit-empty-state"><i class="fa fa-building-o"></i><p>Belum ada unit toko. Tambahkan unit pertama untuk mulai mengelola transaksi.</p></div>
                     @endforelse
@@ -77,12 +76,12 @@
             </div>
         </div></div>
 
-        <div class="modal fade" id="createUnitModal" tabindex="-1" role="dialog" aria-labelledby="createUnitTitle">
-            <div class="modal-dialog" role="document"><div class="modal-content">
+        <div id="createUnitPanel" class="simple-modal-overlay" aria-hidden="true">
+            <div class="simple-modal" role="dialog" aria-modal="true" aria-labelledby="createUnitTitle">
                 <form method="POST" action="{{ route('company-units.store') }}">
                     @csrf
-                    <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button><h4 class="modal-title" id="createUnitTitle">Tambah unit toko</h4></div>
-                    <div class="modal-body">
+                    <div class="simple-modal-head"><div><h4 id="createUnitTitle">Tambah unit toko</h4><p>Tambahkan profil unit baru ke Garden System.</p></div><button type="button" class="simple-modal-close" data-close-modal="createUnitPanel" aria-label="Tutup">&times;</button></div>
+                    <div class="simple-modal-body">
                         <div class="form-group"><label for="newUnitName">Nama unit</label><input id="newUnitName" name="name" class="form-control" maxlength="255" required placeholder="Nama unit baru"></div>
                         <div class="row">
                             <div class="col-sm-6 form-group"><label for="newUnitPhone">Telepon</label><input id="newUnitPhone" name="phone" class="form-control" maxlength="50"></div>
@@ -90,9 +89,9 @@
                         </div>
                         <div class="form-group"><label for="newUnitAddress">Alamat</label><textarea id="newUnitAddress" name="address" class="form-control" rows="2"></textarea></div>
                     </div>
-                    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button class="btn btn-primary" type="submit">Tambah unit</button></div>
+                    <div class="simple-modal-footer"><button type="button" class="btn btn-default" data-close-modal="createUnitPanel">Batal</button><button class="btn btn-primary" type="submit">Tambah unit</button></div>
                 </form>
-            </div></div>
+            </div>
         </div>
 
         <div class="row">
@@ -171,7 +170,9 @@
     @parent
     <style>
         .unit-list-heading,.unit-card-identity,.unit-card-meta,.unit-card-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-        .unit-list-heading h5 { margin-bottom:4px; }
+        .unit-list-heading > div { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+        .unit-list-heading h5 { display:block; float:none; margin:0; }
+        .unit-list-heading > div > small { display:block; }
         .unit-card-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
         .unit-card { min-width:0; padding:18px; border:1px solid #e6eee9; border-radius:10px; background:#fff; box-shadow:0 3px 12px rgba(17,70,50,.05); }
         .unit-card-identity { justify-content:flex-start; min-width:0; }
@@ -185,6 +186,7 @@
         .unit-address { min-height:20px; }
         .unit-card-actions { padding-top:12px; border-top:1px solid #edf2ef; }
         .unit-card-actions form { margin:0; }
+        .unit-edit-trigger { margin-top:12px; }
         .unit-empty-state { grid-column:1/-1; padding:48px 20px; color:#7b8b83; text-align:center; }
         .unit-empty-state i { color:#46a17a; font-size:34px; }
         .user-access-form { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
