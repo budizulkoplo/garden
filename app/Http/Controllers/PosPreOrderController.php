@@ -8,6 +8,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\PosPreOrder;
+use App\Models\PosPreOrderPayment;
 use App\Models\PosSale;
 use App\Models\Product;
 use Carbon\Carbon;
@@ -44,7 +45,10 @@ class PosPreOrderController extends Controller
                 'customer_phone' => $order->customer_phone,
                 'pickup_time' => $order->pickup_at->format('H:i'),
                 'status' => $order->status,
+                'order_type' => $order->order_type,
+                'title' => $order->title,
                 'total' => (float) $order->total,
+                'payment_status' => $order->payment_status,
                 'items' => $order->items->map(fn ($item) => [
                     'name' => $item->product_name,
                     'quantity' => (float) $item->quantity,
@@ -94,14 +98,23 @@ class PosPreOrderController extends Controller
             'customer_name' => ['required_without:customer_id', 'nullable', 'string', 'max:255'],
             'customer_phone' => ['nullable', 'string', 'max:50'],
             'discount' => ['nullable', 'numeric', 'min:0'],
+            'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'down_payment_method' => ['nullable', 'in:cash,transfer,card,qris,ewallet'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
         ]);
 
+        $downPayment = (float) ($validated['down_payment'] ?? 0);
+        if ($downPayment > 0 && empty($validated['down_payment_method'])) {
+            throw ValidationException::withMessages([
+                'down_payment_method' => 'Pilih metode pembayaran untuk uang muka.',
+            ]);
+        }
+
         $pickupAt = Carbon::parse($validated['pickup_at']);
-        $orderId = DB::transaction(function () use ($validated, $request, $unitId, $pickupAt): int {
+        $orderId = DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $downPayment): int {
             $unit = CompanyUnit::query()
                 ->where('is_active', true)
                 ->lockForUpdate()
@@ -216,6 +229,13 @@ class PosPreOrderController extends Controller
                 ]);
             }
 
+            $total = round($subtotal - $discount, 2);
+            if ($downPayment >= $total && $downPayment > 0) {
+                throw ValidationException::withMessages([
+                    'down_payment' => 'Uang muka harus lebih kecil dari total pre-order.',
+                ]);
+            }
+
             $sequence = PosPreOrder::query()
                 ->whereDate('pickup_at', $pickupAt->toDateString())
                 ->count() + 1;
@@ -230,10 +250,25 @@ class PosPreOrderController extends Controller
                 'status' => 'reserved',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
-                'total' => round($subtotal - $discount, 2),
+                'total' => $total,
+                'amount_paid' => $downPayment,
+                'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => (int) $request->session()->get('user_id'),
             ]);
+
+            if ($downPayment > 0) {
+                PosPreOrderPayment::query()->create([
+                    'company_unit_id' => $unit->id,
+                    'pos_preorder_id' => $order->id,
+                    'user_id' => (int) $request->session()->get('user_id'),
+                    'payment_type' => 'dp',
+                    'payment_method' => $validated['down_payment_method'],
+                    'amount' => $downPayment,
+                    'paid_at' => now(),
+                    'notes' => 'Uang muka pre-order produk',
+                ]);
+            }
 
             foreach ($lines as $line) {
                 /** @var Product $product */
@@ -361,9 +396,10 @@ class PosPreOrderController extends Controller
 
             if ($validated['status'] === 'completed') {
                 $amountReceived = (float) $validated['amount_received'];
-                if ($amountReceived < (float) $order->total) {
+                $balanceDue = $order->balance_due;
+                if ($amountReceived < $balanceDue) {
                     throw ValidationException::withMessages([
-                        'amount_received' => 'Pembayaran kurang dari total pre-order.',
+                        'amount_received' => 'Pembayaran kurang dari sisa tagihan pre-order.',
                     ]);
                 }
 
@@ -384,26 +420,57 @@ class PosPreOrderController extends Controller
                     'discount' => $order->discount,
                     'total' => $order->total,
                     'amount_received' => $amountReceived,
-                    'change_amount' => max($amountReceived - (float) $order->total, 0),
+                    'change_amount' => max($amountReceived - $balanceDue, 0),
                     'payment_method' => $validated['payment_method'],
                     'status' => 'paid',
                     'notes' => 'Pre-order ' . $order->order_number,
                 ]);
 
-                foreach ($order->items as $item) {
+                if ($order->order_type === 'custom') {
                     $sale->items()->create([
                         'company_unit_id' => $unit->id,
-                        'product_id' => $item->product_id,
-                        'product_name' => $item->product_name,
-                        'sku' => $item->sku,
-                        'quantity' => $item->quantity,
-                        'unit_price' => $item->unit_price,
-                        'unit_cost' => $item->unit_cost,
-                        'subtotal' => $item->subtotal,
+                        'item_type' => 'custom',
+                        'product_name' => $order->title,
+                        'sku' => 'CUSTOM',
+                        'quantity' => 1,
+                        'unit_price' => $order->total,
+                        'unit_cost' => 0,
+                        'subtotal' => $order->total,
                     ]);
+                } else {
+                    foreach ($order->items as $item) {
+                        $sale->items()->create([
+                            'company_unit_id' => $unit->id,
+                            'item_type' => 'product',
+                            'product_id' => $item->product_id,
+                            'product_name' => $item->product_name,
+                            'sku' => $item->sku,
+                            'quantity' => $item->quantity,
+                            'unit_price' => $item->unit_price,
+                            'unit_cost' => $item->unit_cost,
+                            'subtotal' => $item->subtotal,
+                        ]);
+                    }
                 }
 
-                $order->update(['status' => 'completed', 'pos_sale_id' => $sale->id]);
+                PosPreOrderPayment::query()->create([
+                    'company_unit_id' => $unit->id,
+                    'pos_preorder_id' => $order->id,
+                    'pos_sale_id' => $sale->id,
+                    'user_id' => (int) $request->session()->get('user_id'),
+                    'payment_type' => (float) $order->amount_paid > 0 ? 'settlement' : 'cash',
+                    'payment_method' => $validated['payment_method'],
+                    'amount' => $balanceDue,
+                    'paid_at' => now(),
+                    'notes' => (float) $order->amount_paid > 0 ? 'Pelunasan pre-order' : 'Pembayaran penuh saat pengambilan',
+                ]);
+
+                $order->update([
+                    'status' => 'completed',
+                    'pos_sale_id' => $sale->id,
+                    'amount_paid' => $order->total,
+                    'payment_status' => 'paid',
+                ]);
                 return;
             }
 

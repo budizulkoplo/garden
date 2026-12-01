@@ -18,6 +18,10 @@ class PosPreOrder extends Model
         'customer_id',
         'pos_sale_id',
         'order_number',
+        'order_type',
+        'title',
+        'description',
+        'specifications',
         'pickup_at',
         'customer_name',
         'customer_phone',
@@ -25,6 +29,8 @@ class PosPreOrder extends Model
         'subtotal',
         'discount',
         'total',
+        'amount_paid',
+        'payment_status',
         'notes',
         'created_by',
     ];
@@ -34,6 +40,7 @@ class PosPreOrder extends Model
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'total' => 'decimal:2',
+        'amount_paid' => 'decimal:2',
     ];
 
     public function customer(): BelongsTo
@@ -49,5 +56,15 @@ class PosPreOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PosPreOrderItem::class, 'pos_preorder_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(PosPreOrderPayment::class, 'pos_preorder_id');
+    }
+
+    public function getBalanceDueAttribute(): float
+    {
+        return max((float) $this->total - (float) $this->amount_paid, 0);
     }
 }

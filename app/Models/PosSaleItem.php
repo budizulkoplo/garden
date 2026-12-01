@@ -13,7 +13,9 @@ class PosSaleItem extends Model
     protected $fillable = [
         'company_unit_id',
         'pos_sale_id',
+        'item_type',
         'product_id',
+        'ingredient_id',
         'product_name',
         'sku',
         'quantity',
@@ -37,5 +39,10 @@ class PosSaleItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function ingredient(): BelongsTo
+    {
+        return $this->belongsTo(Ingredient::class);
     }
 }

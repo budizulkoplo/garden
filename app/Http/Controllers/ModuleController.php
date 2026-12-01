@@ -73,6 +73,7 @@ class ModuleController extends Controller
             'opening_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:99999999999.999'],
             'minimum_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0'],
             'latest_purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
             'price_unit_quantity' => ['nullable', 'numeric', 'decimal:0,3', 'gt:0'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -86,6 +87,7 @@ class ModuleController extends Controller
                 'stock' => $openingStock,
                 'minimum_stock' => $validated['minimum_stock'] ?? 0,
                 'latest_purchase_price' => $validated['latest_purchase_price'] ?? 0,
+                'selling_price' => $validated['selling_price'],
                 'price_unit_quantity' => $validated['price_unit_quantity'] ?? 1,
                 'is_active' => (bool) ($validated['is_active'] ?? true),
             ]);
@@ -111,6 +113,7 @@ class ModuleController extends Controller
             'unit' => ['required', 'string', 'max:20'],
             'minimum_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0'],
             'latest_purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
             'price_unit_quantity' => ['nullable', 'numeric', 'decimal:0,3', 'gt:0'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -126,6 +129,7 @@ class ModuleController extends Controller
             'unit' => $validated['unit'],
             'minimum_stock' => $validated['minimum_stock'] ?? 0,
             'latest_purchase_price' => $validated['latest_purchase_price'] ?? 0,
+            'selling_price' => $validated['selling_price'],
             'price_unit_quantity' => $validated['price_unit_quantity'] ?? 1,
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);

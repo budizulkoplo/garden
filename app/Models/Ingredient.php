@@ -19,6 +19,7 @@ class Ingredient extends Model
         'stock',
         'minimum_stock',
         'latest_purchase_price',
+        'selling_price',
         'price_unit_quantity',
         'is_active',
     ];
@@ -27,6 +28,7 @@ class Ingredient extends Model
         'stock' => 'decimal:3',
         'minimum_stock' => 'decimal:3',
         'latest_purchase_price' => 'decimal:2',
+        'selling_price' => 'decimal:2',
         'price_unit_quantity' => 'decimal:3',
         'is_active' => 'bool',
     ];

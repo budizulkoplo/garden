@@ -15,7 +15,7 @@
                 </div>
                 <div class="ibox-content table-responsive">
                     <table class="table table-hover js-datatable">
-                        <thead><tr><th>Kode</th><th>Bahan baku</th><th>Stok</th><th>Minimum</th><th>Biaya satuan</th><th>Status</th><th>Aksi</th></tr></thead>
+                        <thead><tr><th>Kode</th><th>Bahan baku</th><th>Stok</th><th>Minimum</th><th>HPP / satuan</th><th>Harga jual / satuan</th><th>Status</th><th>Aksi</th></tr></thead>
                         <tbody>
                         @forelse ($ingredients as $ingredient)
                             <tr>
@@ -24,6 +24,7 @@
                                 <td><span class="label label-{{ $ingredient->stock <= $ingredient->minimum_stock ? 'warning' : 'primary' }}">{{ format_qty($ingredient->stock) }} {{ $ingredient->unit }}</span></td>
                                 <td>{{ format_qty($ingredient->minimum_stock) }} {{ $ingredient->unit }}</td>
                                 <td>Rp {{ number_format($ingredient->unit_cost, 2, ',', '.') }} / {{ $ingredient->unit }}</td>
+                                <td>Rp {{ number_format((float) $ingredient->selling_price, 2, ',', '.') }} / {{ $ingredient->unit }}</td>
                                 <td><span class="label label-{{ $ingredient->is_active ? 'success' : 'default' }}">{{ $ingredient->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                                 <td class="ingredient-actions">
                                     <button class="btn btn-xs btn-default" type="button" data-open-modal="ingredientFormPanel" data-mode="edit" data-ingredient-id="{{ $ingredient->id }}">Ubah</button>
@@ -35,7 +36,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="text-center text-muted">Belum ada bahan baku.</td></tr>
+                            <tr><td colspan="8" class="text-center text-muted">Belum ada bahan baku.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -60,6 +61,7 @@
                         <div class="col-sm-6 form-group"><label for="ingredientPrice">Harga pembelian</label><input id="ingredientPrice" name="latest_purchase_price" type="number" min="0" step="0.01" class="form-control" value="0"></div>
                         <div class="col-sm-6 form-group"><label for="ingredientPriceQuantity">Untuk jumlah satuan</label><input id="ingredientPriceQuantity" name="price_unit_quantity" type="number" min="0.001" step="0.001" class="form-control" value="1" required></div>
                     </div>
+                    <div class="form-group"><label for="ingredientSellingPrice">Harga jual per satuan dasar</label><input id="ingredientSellingPrice" name="selling_price" type="number" min="0" step="0.01" class="form-control" value="0" required></div>
                     <div class="form-group"><label for="ingredientStatus">Status</label><select id="ingredientStatus" name="is_active" class="form-control"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                     <small class="text-muted">Misal harga Rp 8.000 untuk 1.000 gram menghasilkan biaya Rp 8 per gram. Stok sesudah dibuat dikelola melalui belanja, mutasi, dan stok opname.</small>
                 </div>
@@ -90,6 +92,7 @@
                 'unit' => $ingredient->unit,
                 'minimum_stock' => (float) $ingredient->minimum_stock,
                 'latest_purchase_price' => (float) $ingredient->latest_purchase_price,
+                'selling_price' => (float) $ingredient->selling_price,
                 'price_unit_quantity' => (float) $ingredient->price_unit_quantity,
                 'is_active' => $ingredient->is_active,
             ])->values()) }};
@@ -105,6 +108,7 @@
                 document.getElementById('ingredientOpeningStock').disabled = false;
                 document.getElementById('ingredientMinimumStock').value = '0';
                 document.getElementById('ingredientPrice').value = '0';
+                document.getElementById('ingredientSellingPrice').value = '0';
                 document.getElementById('ingredientPriceQuantity').value = '1';
                 document.getElementById('ingredientStatus').value = '1';
             }
@@ -123,6 +127,7 @@
                     document.getElementById('ingredientOpeningStock').disabled = true;
                     document.getElementById('ingredientMinimumStock').value = ingredient.minimum_stock;
                     document.getElementById('ingredientPrice').value = ingredient.latest_purchase_price;
+                    document.getElementById('ingredientSellingPrice').value = ingredient.selling_price;
                     document.getElementById('ingredientPriceQuantity').value = ingredient.price_unit_quantity;
                     document.getElementById('ingredientStatus').value = ingredient.is_active ? '1' : '0';
                 });
