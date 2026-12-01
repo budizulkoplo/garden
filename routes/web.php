@@ -10,6 +10,7 @@ use App\Http\Controllers\PosPreOrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleManagementController;
 use App\Http\Controllers\HrisController;
+use App\Http\Controllers\HrisOperationsController;
 
 /*
 LOGIN
@@ -61,14 +62,30 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
         Route::post('/pegawai', [HrisController::class, 'storeEmployee'])->name('employees.store');
         Route::post('/pegawai/{employee}', [HrisController::class, 'updateEmployee'])->name('employees.update');
         Route::delete('/pegawai/{employee}', [HrisController::class, 'destroyEmployee'])->name('employees.destroy');
-        Route::get('/jam-kerja', [HrisController::class, 'section'])->defaults('module', 'work-hours')->name('work-hours.index');
+        Route::get('/jam-kerja', [HrisOperationsController::class, 'workHours'])->name('work-hours.index');
+        Route::post('/jam-kerja', [HrisOperationsController::class, 'storeShift'])->name('work-hours.store');
+        Route::post('/jam-kerja/{workShift}', [HrisOperationsController::class, 'updateShift'])->name('work-hours.update');
+        Route::delete('/jam-kerja/{workShift}', [HrisOperationsController::class, 'destroyShift'])->name('work-hours.destroy');
         Route::get('/absensi', [HrisController::class, 'attendance'])->name('attendance.index');
         Route::get('/absensi/data', [HrisController::class, 'attendanceData'])->name('attendance.data');
-        Route::get('/jadwal-kerja', [HrisController::class, 'section'])->defaults('module', 'schedules')->name('schedules.index');
-        Route::get('/pengajuan-izin', [HrisController::class, 'section'])->defaults('module', 'leave-requests')->name('leave-requests.index');
-        Route::get('/master-gaji', [HrisController::class, 'section'])->defaults('module', 'salary-masters')->name('salary-masters.index');
-        Route::get('/payroll', [HrisController::class, 'section'])->defaults('module', 'payroll')->name('payroll.index');
-        Route::get('/bonus', [HrisController::class, 'section'])->defaults('module', 'bonuses')->name('bonuses.index');
+        Route::get('/jadwal-kerja', [HrisOperationsController::class, 'schedules'])->name('schedules.index');
+        Route::post('/jadwal-kerja', [HrisOperationsController::class, 'saveSchedule'])->name('schedules.store');
+        Route::get('/pengajuan-izin', [HrisOperationsController::class, 'leaveRequests'])->name('leave-requests.index');
+        Route::post('/pengajuan-izin', [HrisOperationsController::class, 'storeLeaveRequest'])->name('leave-requests.store');
+        Route::post('/pengajuan-izin/{leaveRequest}/review', [HrisOperationsController::class, 'reviewLeaveRequest'])->name('leave-requests.review');
+        Route::delete('/pengajuan-izin/{leaveRequest}', [HrisOperationsController::class, 'destroyLeaveRequest'])->name('leave-requests.destroy');
+        Route::get('/master-gaji', [HrisOperationsController::class, 'salaryMasters'])->name('salary-masters.index');
+        Route::post('/master-gaji', [HrisOperationsController::class, 'storeSalaryMaster'])->name('salary-masters.store');
+        Route::post('/master-gaji/{salaryMaster}', [HrisOperationsController::class, 'updateSalaryMaster'])->name('salary-masters.update');
+        Route::delete('/master-gaji/{salaryMaster}', [HrisOperationsController::class, 'destroySalaryMaster'])->name('salary-masters.destroy');
+        Route::get('/payroll', [HrisOperationsController::class, 'payroll'])->name('payroll.index');
+        Route::post('/payroll/generate', [HrisOperationsController::class, 'generatePayroll'])->name('payroll.generate');
+        Route::post('/payroll/{payroll}/update', [HrisOperationsController::class, 'updatePayroll'])->name('payroll.update');
+        Route::post('/payroll/{payroll}/status', [HrisOperationsController::class, 'updatePayrollStatus'])->name('payroll.status');
+        Route::get('/bonus', [HrisOperationsController::class, 'bonuses'])->name('bonuses.index');
+        Route::post('/bonus', [HrisOperationsController::class, 'storeBonus'])->name('bonuses.store');
+        Route::post('/bonus/{bonus}', [HrisOperationsController::class, 'updateBonus'])->name('bonuses.update');
+        Route::delete('/bonus/{bonus}', [HrisOperationsController::class, 'destroyBonus'])->name('bonuses.destroy');
     });
 
     Route::middleware('systemadmin')->group(function () {
