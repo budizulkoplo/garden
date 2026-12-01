@@ -10,6 +10,8 @@ class PosPreOrderPayment extends Model
 {
     use BelongsToCompanyUnit;
 
+    protected $table = 'pos_preorder_payments';
+
     protected $fillable = [
         'company_unit_id',
         'pos_preorder_id',
