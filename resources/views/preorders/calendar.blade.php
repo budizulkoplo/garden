@@ -10,6 +10,7 @@
         'completed' => 'Selesai',
         'cancelled' => 'Dibatalkan',
     ];
+    $paymentStatusLabels = ['unpaid' => 'Belum DP', 'dp' => 'DP', 'paid' => 'Lunas'];
 @endphp
 
 @section('content')
@@ -34,7 +35,7 @@
                             <h2>Kalender Pre-order</h2>
                             <p>Atur pesanan, cadangkan stok, dan pantau jadwal pengambilan customer.</p>
                             @if ($products->isEmpty())
-                                <small>Tambahkan produk pada unit ini sebelum membuat pre-order. <a href="{{ route('products.index') }}">Kelola produk</a></small>
+                                <small>Untuk pre-order produk, tambahkan produk dahulu. Order custom bisa dibuat dari <a href="{{ route('pos.index') }}">menu Penjualan</a>.</small>
                             @endif
                         </div>
                         <button class="btn btn-white btn-lg" type="button" id="newPreOrder" @disabled($products->isEmpty())>
@@ -111,8 +112,14 @@
                                     <span><i class="fa fa-clock-o"></i> {{ $order->pickup_at->format('d/m/Y H:i') }}</span>
                                     <span><i class="fa fa-phone"></i> {{ $order->customer_phone ?: 'Tidak ada nomor' }}</span>
                                     <span><i class="fa fa-money"></i> Rp {{ number_format((float) $order->total, 0, ',', '.') }}</span>
+                                    <span><i class="fa fa-credit-card"></i> {{ $paymentStatusLabels[$order->payment_status] ?? $order->payment_status }} · sisa Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</span>
                                 </div>
                                 <ul class="preorder-items-list">
+                                    @if ($order->order_type === 'custom')
+                                        <li><strong>Custom:</strong> {{ $order->title }}</li>
+                                        <li>{{ $order->description }}</li>
+                                        <li><strong>Spesifikasi:</strong> {{ $order->specifications }}</li>
+                                    @endif
                                     @foreach ($order->items as $item)
                                         <li>{{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</li>
                                     @endforeach
@@ -141,7 +148,7 @@
                     <div class="ibox-content table-responsive">
                         <table class="table table-hover">
                             <thead>
-                                <tr><th>Pengambilan</th><th>No. Pre-order / Customer</th><th>Produk</th><th>Total</th><th>Status</th><th>Tindakan</th></tr>
+                                <tr><th>Pengambilan</th><th>No. Pre-order / Customer</th><th>Produk / Pesanan</th><th>Total</th><th>Status &amp; Pembayaran</th><th>Tindakan</th></tr>
                             </thead>
                             <tbody>
                             @forelse ($monthOrders as $order)
@@ -153,12 +160,21 @@
                                         <small class="text-muted">{{ $order->customer_phone ?: 'Tidak ada nomor telepon' }}</small>
                                     </td>
                                     <td>
+                                        @if ($order->order_type === 'custom')
+                                            <strong>Custom: {{ $order->title }}</strong>
+                                            <div>{{ $order->description }}</div>
+                                            <small class="text-muted">Spesifikasi: {{ $order->specifications }}</small>
+                                        @endif
                                         @foreach ($order->items as $item)
                                             <div>{{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</div>
                                         @endforeach
                                     </td>
                                     <td>Rp {{ number_format((float) $order->total, 0, ',', '.') }}</td>
-                                    <td><span class="label label-{{ $order->status === 'completed' ? 'success' : ($order->status === 'cancelled' ? 'default' : ($order->status === 'ready' ? 'primary' : 'info')) }}">{{ $statusLabels[$order->status] ?? $order->status }}</span></td>
+                                    <td>
+                                        <span class="label label-{{ $order->status === 'completed' ? 'success' : ($order->status === 'cancelled' ? 'default' : ($order->status === 'ready' ? 'primary' : 'info')) }}">{{ $statusLabels[$order->status] ?? $order->status }}</span>
+                                        <span class="label label-{{ $order->payment_status === 'paid' ? 'success' : ($order->payment_status === 'dp' ? 'warning' : 'default') }}">{{ $paymentStatusLabels[$order->payment_status] ?? $order->payment_status }}</span>
+                                        <small class="preorder-balance">Sisa Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</small>
+                                    </td>
                                     <td>
                                         <div class="preorder-table-actions">
                                             @if ($order->status === 'reserved')
@@ -179,15 +195,16 @@
                                                 <form method="POST" action="{{ route('preorders.status', $order) }}" class="preorder-pay-form">
                                                     @csrf
                                                     <input type="hidden" name="status" value="completed">
+                                                    <span class="text-muted">{{ (float) $order->amount_paid > 0 ? 'Pelunasan' : 'Tunai / lunas' }}</span>
                                                     <select name="payment_method" class="form-control input-sm" aria-label="Metode pembayaran">
                                                         <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
                                                     </select>
-                                                    <input type="number" name="amount_received" class="form-control input-sm" min="{{ $order->total }}" step="0.01" value="{{ $order->total }}" aria-label="Jumlah pembayaran" required>
-                                                    <button class="btn btn-xs btn-primary" type="submit">Diambil &amp; dibayar</button>
+                                                    <input type="number" name="amount_received" class="form-control input-sm" min="{{ $order->balance_due }}" step="0.01" value="{{ $order->balance_due }}" aria-label="Jumlah pembayaran" required>
+                                                    <button class="btn btn-xs btn-primary" type="submit">{{ (float) $order->amount_paid > 0 ? 'Diambil &amp; dilunasi' : 'Diambil &amp; dibayar' }}</button>
                                                 </form>
                                             @endif
                                             @if (in_array($order->status, ['reserved', 'confirmed', 'ready'], true))
-                                                <form method="POST" action="{{ route('preorders.status', $order) }}" onsubmit="return confirm('Batalkan pre-order ini? Stok yang dicadangkan akan dikembalikan.')">
+                                                <form method="POST" action="{{ route('preorders.status', $order) }}" onsubmit="return confirm('Batalkan pre-order ini? Stok yang dicadangkan akan dikembalikan.{{ (float) $order->amount_paid > 0 ? ' DP yang sudah dibayar tidak otomatis dikembalikan.' : '' }}')">
                                                     @csrf
                                                     <input type="hidden" name="status" value="cancelled">
                                                     <button class="btn btn-xs btn-default" type="submit">Batalkan</button>
@@ -263,6 +280,20 @@
                     <div class="preorder-total">
                         <span>Total pre-order</span>
                         <strong id="preorderTotal">Rp 0</strong>
+                    </div>
+                    <div class="row">
+                        <div class="col-sm-6 form-group">
+                            <label for="preorderDownPayment">DP awal (opsional, Rp)</label>
+                            <input type="number" name="down_payment" id="preorderDownPayment" class="form-control" min="0" step="0.01" value="0">
+                            <small id="preorderBalanceSummary" class="text-muted">Sisa pembayaran: Rp 0</small>
+                        </div>
+                        <div class="col-sm-6 form-group" id="preorderDownPaymentMethodGroup" hidden>
+                            <label for="preorderDownPaymentMethod">Metode pembayaran DP</label>
+                            <select name="down_payment_method" id="preorderDownPaymentMethod" class="form-control">
+                                <option value="">Pilih metode</option>
+                                <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="preorderNotes">Catatan</label>
@@ -433,8 +464,8 @@
                         if (date < todayString && !['completed', 'cancelled'].includes(order.status)) event.classList.add('is-overdue');
                         if (order.status === 'completed') event.classList.add('is-completed');
                         if (order.status === 'cancelled') event.classList.add('is-cancelled');
-                        event.textContent = `${order.pickup_time} ${order.customer_name}`;
-                        event.title = `${order.order_number} · ${statusLabels[order.status] || order.status}`;
+                        event.textContent = `${order.pickup_time} ${order.order_type === 'custom' ? order.title : order.customer_name}`;
+                        event.title = `${order.order_number} · ${order.customer_name} · ${statusLabels[order.status] || order.status}`;
                         eventList.appendChild(event);
                     });
                     if (orders.length > 3) {
@@ -456,7 +487,19 @@
                     subtotal += (product?.price || 0) * quantity;
                 });
                 const discount = Math.min(Number(document.getElementById('preorderDiscount').value || 0), subtotal);
-                document.getElementById('preorderTotal').textContent = formatMoney(Math.max(subtotal - discount, 0));
+                const total = Math.max(subtotal - discount, 0);
+                const downPaymentInput = document.getElementById('preorderDownPayment');
+                const downPayment = Number(downPaymentInput.value || 0);
+                downPaymentInput.max = Math.max(total - 0.01, 0).toFixed(2);
+                downPaymentInput.setCustomValidity(downPayment > 0 && downPayment >= total
+                    ? 'DP harus lebih kecil dari total pre-order.'
+                    : '');
+                document.getElementById('preorderTotal').textContent = formatMoney(total);
+                document.getElementById('preorderBalanceSummary').textContent = `Sisa pembayaran: ${formatMoney(Math.max(total - downPayment, 0))}`;
+                const paymentMethod = document.getElementById('preorderDownPaymentMethod');
+                const hasDownPayment = downPayment > 0;
+                document.getElementById('preorderDownPaymentMethodGroup').hidden = !hasDownPayment;
+                paymentMethod.required = hasDownPayment;
             }
 
             function addItemRow() {
@@ -555,6 +598,7 @@
             });
             document.getElementById('addPreOrderItem').addEventListener('click', addItemRow);
             document.getElementById('preorderDiscount').addEventListener('input', recalculateTotal);
+            document.getElementById('preorderDownPayment').addEventListener('input', recalculateTotal);
             document.getElementById('closePreOrder').addEventListener('click', closeModal);
             document.getElementById('cancelPreOrder').addEventListener('click', closeModal);
             modal.addEventListener('click', (event) => {

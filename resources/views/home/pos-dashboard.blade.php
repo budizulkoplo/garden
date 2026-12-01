@@ -49,10 +49,15 @@
                                         <span class="text-muted">{{ $order->customer_phone ?: 'Tanpa nomor telepon' }}</span>
                                         <small>{{ $order->order_number }} · {{ $order->pickup_at->format('d/m/Y H:i') }}</small>
                                         <small>
+                                            @if ($order->order_type === 'custom')
+                                                Custom: {{ $order->title }}
+                                            @else
                                             @foreach ($order->items as $item)
                                                 {{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}@if (! $loop->last), @endif
                                             @endforeach
+                                            @endif
                                         </small>
+                                        <small>Pembayaran: {{ $order->payment_status === 'dp' ? 'DP' : ($order->payment_status === 'paid' ? 'Lunas' : 'Belum DP') }} · Sisa Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</small>
                                     </div>
                                     <span class="label {{ $order->pickup_at->isPast() ? 'label-danger' : ($order->pickup_at->isToday() ? 'label-warning' : 'label-primary') }}">
                                         {{ $order->pickup_at->isPast() ? 'Terlambat' : ($order->pickup_at->isToday() ? 'Hari ini' : 'Mendatang') }}

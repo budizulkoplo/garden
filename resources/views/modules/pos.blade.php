@@ -60,8 +60,8 @@
                                             <select id="posIngredient" class="form-control">
                                                 <option value="">Pilih bahan...</option>
                                                 @foreach ($ingredients as $ingredient)
-                                                    <option value="{{ $ingredient->id }}" @disabled($ingredient->stock <= 0)>
-                                                        {{ $ingredient->name }} — Rp {{ number_format((float) $ingredient->selling_price, 0, ',', '.') }} / {{ $ingredient->unit }} · stok {{ format_qty($ingredient->stock) }} {{ $ingredient->unit }}
+                                                    <option value="{{ $ingredient->id }}" @disabled($ingredient->stock <= 0 || $ingredient->selling_price <= 0)>
+                                                        {{ $ingredient->name }} — {{ $ingredient->selling_price > 0 ? 'Rp ' . number_format((float) $ingredient->selling_price, 0, ',', '.') : 'harga jual belum diatur' }} / {{ $ingredient->unit }} · stok {{ format_qty($ingredient->stock) }} {{ $ingredient->unit }}
                                                     </option>
                                                 @endforeach
                                             </select>

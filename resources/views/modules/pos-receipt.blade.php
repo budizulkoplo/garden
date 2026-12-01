@@ -29,14 +29,27 @@
         <div><strong>Tanggal:</strong> {{ $sale->sale_date->format('d/m/Y H:i') }}</div>
         <div><strong>Kasir:</strong> {{ $sale->cashier?->name ?? '-' }}</div>
         <div><strong>Customer:</strong> {{ $sale->customer?->name ?? 'Umum' }}</div>
-        <div><strong>Pembayaran:</strong> {{ strtoupper($sale->payment_method) }}</div>
+        <div><strong>Metode pembayaran:</strong> {{ strtoupper($sale->payment_method) }}</div>
+        @if ($preOrder)
+            <div><strong>No. pre-order:</strong> {{ $preOrder->order_number }}</div>
+        @endif
     </div>
+    @if ($preOrder?->order_type === 'custom')
+        <div class="receipt-meta">
+            <div><strong>Order custom:</strong> {{ $preOrder->title }}</div>
+            <div><strong>Deskripsi:</strong> {{ $preOrder->description }}</div>
+            <div><strong>Spesifikasi:</strong> {{ $preOrder->specifications }}</div>
+        </div>
+    @endif
     <table class="table">
-        <thead><tr><th>Produk</th><th class="text-right">Qty</th><th class="text-right">Harga</th><th class="text-right">Subtotal</th></tr></thead>
+        <thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Harga</th><th class="text-right">Subtotal</th></tr></thead>
         <tbody>
         @foreach ($sale->items as $item)
             <tr>
-                <td>{{ $item->product_name }}<br><small>{{ $item->sku }}</small></td>
+                <td>
+                    {{ $item->product_name }}<br>
+                    <small>{{ $item->item_type === 'ingredient' ? 'Bahan baku' : ($item->item_type === 'custom' ? 'Order custom' : 'Produk') }} · {{ $item->sku }}</small>
+                </td>
                 <td class="text-right">{{ number_format((float) $item->quantity, 3, ',', '.') }}</td>
                 <td class="text-right">{{ number_format((float) $item->unit_price, 0, ',', '.') }}</td>
                 <td class="text-right">{{ number_format((float) $item->subtotal, 0, ',', '.') }}</td>
@@ -48,7 +61,17 @@
         <div class="text-right">Subtotal: Rp {{ number_format((float) $sale->subtotal, 0, ',', '.') }}</div>
         <div class="text-right">Diskon: Rp {{ number_format((float) $sale->discount, 0, ',', '.') }}</div>
         <div class="text-right grand">Total: Rp {{ number_format((float) $sale->total, 0, ',', '.') }}</div>
-        <div class="text-right">Dibayar: Rp {{ number_format((float) $sale->amount_received, 0, ',', '.') }}</div>
+        @if ($preOrder)
+            @foreach ($preOrder->payments as $payment)
+                <div class="text-right">
+                    {{ $payment->payment_type === 'dp' ? 'DP' : ($payment->payment_type === 'settlement' ? 'Pelunasan' : 'Pembayaran') }}
+                    ({{ strtoupper($payment->payment_method) }}): Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}
+                </div>
+            @endforeach
+            <div class="text-right">Total dibayar: Rp {{ number_format((float) $preOrder->amount_paid, 0, ',', '.') }}</div>
+        @else
+            <div class="text-right">Dibayar: Rp {{ number_format((float) $sale->amount_received, 0, ',', '.') }}</div>
+        @endif
         @if ($sale->payment_method === 'cash')
             <div class="text-right">Kembalian: Rp {{ number_format((float) $sale->change_amount, 0, ',', '.') }}</div>
         @endif

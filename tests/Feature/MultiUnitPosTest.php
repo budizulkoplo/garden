@@ -7,6 +7,7 @@ use App\Models\Ingredient;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\PosPreOrder;
+use App\Models\PosPreOrderPayment;
 use App\Models\PosSale;
 use App\Models\Product;
 use App\Models\StockOpnameItem;
@@ -408,6 +409,105 @@ class MultiUnitPosTest extends TestCase
             ->value('quantity'));
     }
 
+    public function test_pos_can_sell_an_ingredient_at_its_master_selling_price(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-SALE', 'Kertas khusus', 10, 20);
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)
+            ->post(route('pos.store'), [
+                'sale_type' => 'ingredient',
+                'items' => [['ingredient_id' => $ingredient->id, 'quantity' => 2]],
+                'payment_method' => 'cash',
+                'amount_received' => 80,
+            ])
+            ->assertRedirect();
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $saleItem = $sale->items()->firstOrFail();
+        $this->assertSame('ingredient', $saleItem->item_type);
+        $this->assertSame($ingredient->id, $saleItem->ingredient_id);
+        $this->assertSame('40.00', $saleItem->unit_price);
+        $this->assertSame(8.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->assertSame(-2.0, (float) IngredientStockMovement::withoutGlobalScopes()
+            ->where('pos_sale_id', $sale->id)
+            ->value('quantity'));
+    }
+
+    public function test_custom_pos_order_is_a_preorder_with_dp_and_no_stock_reservation(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-CUSTOM', 'Bahan custom', 10, 20);
+        $pickupAt = now()->addDay();
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->post(route('pos.store'), [
+                'sale_type' => 'custom',
+                'pickup_at' => $pickupAt->format('Y-m-d\TH:i'),
+                'customer_name' => 'Customer Custom',
+                'custom_title' => 'Paket hadiah khusus',
+                'estimated_price' => 500,
+                'custom_description' => 'Pesanan sesuai permintaan.',
+                'custom_specifications' => 'Warna hijau, pita emas.',
+                'down_payment' => 100,
+                'down_payment_method' => 'cash',
+            ])
+            ->assertRedirect(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]))
+            ->assertSessionHas('success');
+
+        $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('custom', $order->order_type);
+        $this->assertSame('Paket hadiah khusus', $order->title);
+        $this->assertSame(500.0, (float) $order->total);
+        $this->assertSame(100.0, (float) $order->amount_paid);
+        $this->assertSame(400.0, $order->balance_due);
+        $this->assertSame('dp', $order->payment_status);
+        $this->assertSame(0, $order->items()->count());
+        $this->assertSame(10.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->assertDatabaseHas('pos_preorder_payments', [
+            'pos_preorder_id' => $order->id,
+            'payment_type' => 'dp',
+            'amount' => 100,
+        ]);
+    }
+
+    public function test_preorder_with_dp_can_be_settled_for_its_remaining_balance(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-DP-1', 'Produk DP'));
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer DP',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'down_payment' => 50,
+            'down_payment_method' => 'transfer',
+        ])->assertSessionHas('success');
+
+        $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('dp', $order->payment_status);
+        $this->assertSame(50.0, (float) $order->amount_paid);
+
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'ready',
+        ]);
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'completed',
+            'payment_method' => 'cash',
+            'amount_received' => 150,
+        ])->assertSessionHas('success');
+
+        $order->refresh();
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertSame(200.0, (float) $order->amount_paid);
+        $this->assertSame(150.0, (float) $sale->amount_received);
+        $this->assertSame(2, PosPreOrderPayment::withoutGlobalScopes()->count());
+        $this->assertSame(['dp', 'settlement'], PosPreOrderPayment::withoutGlobalScopes()->orderBy('id')->pluck('payment_type')->all());
+    }
+
     public function test_product_recipe_creation_calculates_hpp_and_stock_purchase_refreshes_it(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
@@ -597,6 +697,7 @@ class MultiUnitPosTest extends TestCase
             'stock' => $stock,
             'minimum_stock' => 1,
             'latest_purchase_price' => $unitCost,
+            'selling_price' => $unitCost * 2,
             'price_unit_quantity' => 1,
             'is_active' => true,
         ]);

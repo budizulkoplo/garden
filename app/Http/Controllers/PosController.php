@@ -144,6 +144,11 @@ class PosController extends Controller
                                 * (float) $ingredient->pivot->quantity
                         );
                 } else {
+                    if ((float) $item->selling_price <= 0) {
+                        throw ValidationException::withMessages([
+                            'items' => "Harga jual bahan baku {$item->name} belum diatur.",
+                        ]);
+                    }
                     $unitCost = (float) $item->unit_cost;
                 }
 

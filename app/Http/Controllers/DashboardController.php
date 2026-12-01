@@ -27,9 +27,11 @@ class DashboardController extends Controller
             'productCount' => Product::query()->where('is_active', true)->count(),
             'customerCount' => Customer::query()->where('is_active', true)->count(),
             'lowStockCount' => Product::query()
+                ->with('ingredients')
                 ->where('is_active', true)
                 ->where('track_stock', true)
-                ->whereColumn('stock', '<=', 'minimum_stock')
+                ->get()
+                ->filter(fn (Product $product) => $product->available_quantity <= (float) $product->minimum_stock)
                 ->count(),
             'recentSales' => PosSale::query()->with('cashier')->latest('sale_date')->limit(8)->get(),
             'overduePickupCount' => PosPreOrder::query()
