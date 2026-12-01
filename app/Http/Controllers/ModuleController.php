@@ -6,14 +6,21 @@ use App\Models\Customer;
 use App\Models\DiningTable;
 use App\Models\Ingredient;
 use App\Models\IngredientPurchase;
+use App\Models\IngredientPurchaseItem;
+use App\Models\IngredientStockMovement;
+use App\Models\InventoryMovement;
 use App\Models\MenuItem;
+use App\Models\Product;
 use App\Models\RestaurantProfile;
 use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
 use App\Models\RestaurantOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ModuleController extends Controller
@@ -38,7 +45,7 @@ class ModuleController extends Controller
         ]);
 
         Customer::query()->create([
-            'code' => 'CUS-' . str_pad((string) (Customer::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+            'code' => 'CUS-' . session('company_unit_id') . '-' . str_pad((string) (Customer::query()->count() + 1), 4, '0', STR_PAD_LEFT),
             'name' => $validated['name'],
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
@@ -52,12 +59,9 @@ class ModuleController extends Controller
 
     public function ingredients(): View
     {
-        $editIngredient = request()->integer('edit');
-
         return view('modules.ingredients', [
             'pageTitle' => 'Bahan Baku',
             'ingredients' => Ingredient::query()->latest()->get(),
-            'editing' => $editIngredient ? Ingredient::query()->find($editIngredient) : null,
         ]);
     }
 
@@ -66,23 +70,36 @@ class ModuleController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['required', 'string', 'max:20'],
-            'stock' => ['nullable', 'numeric', 'min:0'],
-            'minimum_stock' => ['nullable', 'numeric', 'min:0'],
+            'opening_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:99999999999.999'],
+            'minimum_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0'],
             'latest_purchase_price' => ['nullable', 'numeric', 'min:0'],
-            'price_unit_quantity' => ['nullable', 'numeric', 'gt:0'],
+            'price_unit_quantity' => ['nullable', 'numeric', 'decimal:0,3', 'gt:0'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        Ingredient::query()->create([
-            'code' => 'ING-' . str_pad((string) (Ingredient::query()->count() + 1), 4, '0', STR_PAD_LEFT),
-            'name' => $validated['name'],
-            'unit' => $validated['unit'],
-            'stock' => $validated['stock'] ?? 0,
-            'minimum_stock' => $validated['minimum_stock'] ?? 0,
-            'latest_purchase_price' => $validated['latest_purchase_price'] ?? 0,
-            'price_unit_quantity' => $validated['price_unit_quantity'] ?? 1,
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-        ]);
+        DB::transaction(function () use ($validated, $request) {
+            $openingStock = (float) ($validated['opening_stock'] ?? 0);
+            $ingredient = Ingredient::query()->create([
+                'code' => 'ING-' . session('company_unit_id') . '-' . str_pad((string) (Ingredient::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+                'name' => $validated['name'],
+                'unit' => $validated['unit'],
+                'stock' => $openingStock,
+                'minimum_stock' => $validated['minimum_stock'] ?? 0,
+                'latest_purchase_price' => $validated['latest_purchase_price'] ?? 0,
+                'price_unit_quantity' => $validated['price_unit_quantity'] ?? 1,
+                'is_active' => (bool) ($validated['is_active'] ?? true),
+            ]);
+
+            if ($openingStock > 0) {
+                IngredientStockMovement::query()->create([
+                    'ingredient_id' => $ingredient->id,
+                    'user_id' => (int) $request->session()->get('user_id'),
+                    'type' => 'opening',
+                    'quantity' => $openingStock,
+                    'notes' => 'Stok awal bahan baku',
+                ]);
+            }
+        });
 
         return back()->with('success', 'Bahan baku berhasil disimpan.');
     }
@@ -92,28 +109,44 @@ class ModuleController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['required', 'string', 'max:20'],
-            'stock' => ['nullable', 'numeric', 'min:0'],
-            'minimum_stock' => ['nullable', 'numeric', 'min:0'],
+            'minimum_stock' => ['nullable', 'numeric', 'decimal:0,3', 'min:0'],
             'latest_purchase_price' => ['nullable', 'numeric', 'min:0'],
-            'price_unit_quantity' => ['nullable', 'numeric', 'gt:0'],
+            'price_unit_quantity' => ['nullable', 'numeric', 'decimal:0,3', 'gt:0'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        if ($ingredient->unit !== $validated['unit'] && ($ingredient->products()->exists() || $ingredient->menuCompositions()->exists())) {
+            throw ValidationException::withMessages([
+                'unit' => 'Satuan tidak dapat diubah karena bahan baku ini sudah digunakan dalam resep.',
+            ]);
+        }
 
         $ingredient->update([
             'name' => $validated['name'],
             'unit' => $validated['unit'],
-            'stock' => $validated['stock'] ?? 0,
             'minimum_stock' => $validated['minimum_stock'] ?? 0,
             'latest_purchase_price' => $validated['latest_purchase_price'] ?? 0,
             'price_unit_quantity' => $validated['price_unit_quantity'] ?? 1,
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
+        $this->refreshProductCosts($ingredient);
 
         return redirect()->route('ingredients.index')->with('success', 'Bahan baku berhasil diperbarui.');
     }
 
     public function destroyIngredient(Ingredient $ingredient): RedirectResponse
     {
+        if (
+            (float) $ingredient->stock > 0
+            || $ingredient->products()->exists()
+            || $ingredient->menuCompositions()->exists()
+            || IngredientPurchaseItem::query()->where('ingredient_id', $ingredient->id)->exists()
+            || StockOpnameItem::query()->where('ingredient_id', $ingredient->id)->exists()
+            || $ingredient->stockMovements()->exists()
+        ) {
+            return back()->with('error', 'Bahan baku yang memiliki stok atau riwayat tidak dapat dihapus. Nonaktifkan bahan baku sebagai gantinya.');
+        }
+
         $ingredient->delete();
 
         return back()->with('success', 'Bahan baku berhasil dihapus.');
@@ -279,28 +312,50 @@ class ModuleController extends Controller
     {
         return view('modules.purchases', [
             'pageTitle' => 'Belanja Bahan Baku',
-            'purchases' => IngredientPurchase::query()->with('items')->latest()->get(),
+            'purchases' => IngredientPurchase::query()->with('items')->latest()->limit(100)->get(),
             'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
             'ingredientsJson' => Ingredient::query()->where('is_active', true)->orderBy('name')->get()->map(function (Ingredient $ingredient) {
-                return ['id' => $ingredient->id, 'name' => $ingredient->name, 'unit' => $ingredient->unit];
+                return [
+                    'id' => $ingredient->id,
+                    'name' => $ingredient->name,
+                    'unit' => $ingredient->unit,
+                    'unit_cost' => (float) $ingredient->unit_cost,
+                ];
             })->values(),
         ]);
     }
 
     public function storePurchase(Request $request): RedirectResponse
     {
+        $unitId = (int) $request->session()->get('company_unit_id');
         $validated = $request->validate([
             'purchase_date' => ['required', 'date'],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.ingredient_id' => ['required', 'integer', 'exists:ingredients,id'],
-            'items.*.qty' => ['required', 'numeric', 'min:0.001'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.ingredient_id' => [
+                'required',
+                'integer',
+                Rule::exists('ingredients', 'id')->where('company_unit_id', $unitId),
+            ],
+            'items.*.qty' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999999999.999'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
         ]);
 
-        DB::transaction(function () use ($validated, $request) {
+        DB::transaction(function () use ($validated, $request, $unitId) {
             $total = 0;
+            $lockedIngredients = Ingredient::query()
+                ->where('company_unit_id', $unitId)
+                ->whereIn('id', collect($validated['items'])->pluck('ingredient_id')->unique())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            if ($lockedIngredients->count() !== collect($validated['items'])->pluck('ingredient_id')->unique()->count()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Bahan baku tidak tersedia pada unit toko ini.',
+                ]);
+            }
 
             $purchase = IngredientPurchase::query()->create([
                 'invoice_number' => 'BLI-' . now()->format('Ymd') . '-' . str_pad((string) (IngredientPurchase::query()->count() + 1), 4, '0', STR_PAD_LEFT),
@@ -312,8 +367,10 @@ class ModuleController extends Controller
             ]);
 
             foreach ($validated['items'] as $item) {
-                $ingredient = Ingredient::query()->findOrFail($item['ingredient_id']);
-                $subtotal = (float) $item['qty'] * (float) $item['unit_price'];
+                $ingredient = $lockedIngredients->get((int) $item['ingredient_id']);
+                $quantity = (float) $item['qty'];
+                $purchaseUnitCost = (float) $item['unit_price'];
+                $subtotal = $quantity * $purchaseUnitCost;
                 $total += $subtotal;
 
                 $purchase->items()->create([
@@ -325,10 +382,24 @@ class ModuleController extends Controller
                     'subtotal' => $subtotal,
                 ]);
 
+                $oldStock = (float) $ingredient->stock;
+                $newStock = $oldStock + $quantity;
+                $averageUnitCost = $newStock > 0
+                    ? (($oldStock * (float) $ingredient->unit_cost) + ($quantity * $purchaseUnitCost)) / $newStock
+                    : $purchaseUnitCost;
                 $ingredient->update([
-                    'stock' => (float) $ingredient->stock + (float) $item['qty'],
-                    'latest_purchase_price' => $item['unit_price'],
+                    'stock' => $newStock,
+                    'latest_purchase_price' => $averageUnitCost * (float) $ingredient->price_unit_quantity,
                 ]);
+                IngredientStockMovement::query()->create([
+                    'ingredient_id' => $ingredient->id,
+                    'ingredient_purchase_id' => $purchase->id,
+                    'user_id' => (int) $request->session()->get('user_id'),
+                    'type' => 'purchase',
+                    'quantity' => $quantity,
+                    'notes' => $purchase->invoice_number,
+                ]);
+                $this->refreshProductCosts($ingredient);
             }
 
             $purchase->update(['total' => $total]);
@@ -342,10 +413,10 @@ class ModuleController extends Controller
         return view('modules.stock-opnames', [
             'pageTitle' => 'Stok Opname',
             'stockOpnames' => StockOpname::query()->with('items')->latest()->get(),
-            'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
-            'ingredientsJson' => Ingredient::query()->where('is_active', true)->orderBy('name')->get()->map(function (Ingredient $ingredient) {
-                return ['id' => $ingredient->id, 'name' => $ingredient->name, 'unit' => $ingredient->unit, 'stock' => (float) $ingredient->stock];
-            })->values(),
+            'ingredients' => Ingredient::query()->orderBy('name')->get(),
+            'products' => Product::query()->with('ingredients')->where('track_stock', true)->orderBy('name')->get()
+                ->filter(fn (Product $product) => $product->ingredients->isEmpty())
+                ->values(),
         ]);
     }
 
@@ -355,12 +426,20 @@ class ModuleController extends Controller
             'opname_date' => ['required', 'date'],
             'notes' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.ingredient_id' => ['required', 'integer', 'exists:ingredients,id'],
-            'items.*.actual_stock' => ['required', 'numeric', 'min:0'],
+            'items.*.item_type' => ['required', Rule::in(['ingredient', 'product'])],
+            'items.*.item_id' => ['required', 'integer'],
+            'items.*.actual_stock' => ['required', 'numeric', 'decimal:0,3', 'min:0'],
             'items.*.notes' => ['nullable', 'string'],
         ]);
 
         DB::transaction(function () use ($validated, $request) {
+            $itemKeys = collect($validated['items'])->map(fn (array $item) => $item['item_type'] . ':' . $item['item_id']);
+            if ($itemKeys->unique()->count() !== $itemKeys->count()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Item yang sama tidak boleh dicatat dua kali dalam satu stok opname.',
+                ]);
+            }
+
             $opname = StockOpname::query()->create([
                 'opname_number' => 'OPN-' . now()->format('Ymd') . '-' . str_pad((string) (StockOpname::query()->count() + 1), 4, '0', STR_PAD_LEFT),
                 'opname_date' => $validated['opname_date'],
@@ -369,39 +448,196 @@ class ModuleController extends Controller
             ]);
 
             foreach ($validated['items'] as $item) {
-                $ingredient = Ingredient::query()->findOrFail($item['ingredient_id']);
-                $difference = (float) $item['actual_stock'] - (float) $ingredient->stock;
+                $isIngredient = $item['item_type'] === 'ingredient';
+                $inventoryItem = $isIngredient
+                    ? Ingredient::query()->lockForUpdate()->findOrFail((int) $item['item_id'])
+                    : Product::query()->with('ingredients')->lockForUpdate()->findOrFail((int) $item['item_id']);
+                if (! $isIngredient && (! $inventoryItem->track_stock || $inventoryItem->ingredients->isNotEmpty())) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Stok opname produk hanya berlaku untuk produk yang menyimpan stok langsung.',
+                    ]);
+                }
+
+                $difference = (float) $item['actual_stock'] - (float) $inventoryItem->stock;
 
                 $opname->items()->create([
-                    'ingredient_id' => $ingredient->id,
-                    'ingredient_name' => $ingredient->name,
-                    'system_stock' => $ingredient->stock,
+                    'item_type' => $item['item_type'],
+                    'ingredient_id' => $isIngredient ? $inventoryItem->id : null,
+                    'product_id' => $isIngredient ? null : $inventoryItem->id,
+                    'ingredient_name' => $inventoryItem->name,
+                    'system_stock' => $inventoryItem->stock,
                     'actual_stock' => $item['actual_stock'],
                     'difference' => $difference,
-                    'unit' => $ingredient->unit,
+                    'unit' => $inventoryItem->unit,
                     'notes' => $item['notes'] ?? null,
                 ]);
 
-                $ingredient->update([
+                $inventoryItem->update([
                     'stock' => $item['actual_stock'],
                 ]);
+
+                if ($difference !== 0.0) {
+                    if ($isIngredient) {
+                        IngredientStockMovement::query()->create([
+                            'ingredient_id' => $inventoryItem->id,
+                            'stock_opname_id' => $opname->id,
+                            'user_id' => (int) $request->session()->get('user_id'),
+                            'type' => 'stock_opname',
+                            'quantity' => $difference,
+                            'notes' => $opname->opname_number,
+                        ]);
+                    } else {
+                        InventoryMovement::query()->create([
+                            'product_id' => $inventoryItem->id,
+                            'user_id' => (int) $request->session()->get('user_id'),
+                            'type' => 'stock_opname',
+                            'quantity' => $difference,
+                            'notes' => $opname->opname_number,
+                        ]);
+                    }
+                }
             }
         });
 
         return back()->with('success', 'Stok opname berhasil disimpan.');
     }
 
+    public function stockMovements(): View
+    {
+        $ingredientMovements = IngredientStockMovement::query()
+            ->with('ingredient')
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (IngredientStockMovement $movement) => [
+                'created_at' => $movement->created_at,
+                'item_name' => $movement->ingredient?->name ?? 'Bahan baku dihapus',
+                'item_type' => 'Bahan baku',
+                'type' => $movement->type,
+                'quantity' => (float) $movement->quantity,
+                'unit' => $movement->ingredient?->unit ?? '-',
+                'notes' => $movement->notes,
+            ]);
+        $productMovements = InventoryMovement::query()
+            ->with('product')
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (InventoryMovement $movement) => [
+                'created_at' => $movement->created_at,
+                'item_name' => $movement->product?->name ?? 'Produk dihapus',
+                'item_type' => 'Produk',
+                'type' => $movement->type,
+                'quantity' => (float) $movement->quantity,
+                'unit' => $movement->product?->unit ?? '-',
+                'notes' => $movement->notes,
+            ]);
+
+        return view('modules.stock-movements', [
+            'pageTitle' => 'Mutasi Stok',
+            'movements' => $ingredientMovements->concat($productMovements)->sortByDesc('created_at')->take(100),
+            'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
+            'products' => Product::query()->with('ingredients')->where('is_active', true)->where('track_stock', true)->orderBy('name')->get()
+                ->filter(fn (Product $product) => $product->ingredients->isEmpty())
+                ->values(),
+        ]);
+    }
+
+    public function storeStockMovement(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'item_type' => ['required', Rule::in(['ingredient', 'product'])],
+            'item_id' => ['required', 'integer'],
+            'direction' => ['required', Rule::in(['in', 'out'])],
+            'quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999999999.999'],
+            'notes' => ['required', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($validated, $request) {
+            $isIngredient = $validated['item_type'] === 'ingredient';
+            $item = $isIngredient
+                ? Ingredient::query()->lockForUpdate()->findOrFail((int) $validated['item_id'])
+                : Product::query()->with('ingredients')->lockForUpdate()->findOrFail((int) $validated['item_id']);
+
+            if (! $isIngredient && (! $item->track_stock || $item->ingredients->isNotEmpty())) {
+                throw ValidationException::withMessages([
+                    'item_id' => 'Stok produk resep dihitung dari bahan baku dan tidak dapat dimutasi langsung.',
+                ]);
+            }
+
+            $quantity = (float) $validated['quantity'] * ($validated['direction'] === 'in' ? 1 : -1);
+            $newStock = (float) $item->stock + $quantity;
+            if ($newStock < 0) {
+                throw ValidationException::withMessages([
+                    'quantity' => "Stok {$item->name} tidak mencukupi untuk pengeluaran ini.",
+                ]);
+            }
+
+            $item->update(['stock' => $newStock]);
+            $movementType = $validated['direction'] === 'in' ? 'stock_in' : 'stock_out';
+            $movementData = [
+                'user_id' => (int) $request->session()->get('user_id'),
+                'type' => $movementType,
+                'quantity' => $quantity,
+                'notes' => $validated['notes'],
+            ];
+
+            if ($isIngredient) {
+                IngredientStockMovement::query()->create($movementData + ['ingredient_id' => $item->id]);
+            } else {
+                InventoryMovement::query()->create($movementData + ['product_id' => $item->id]);
+            }
+        });
+
+        return back()->with('success', 'Mutasi stok berhasil dicatat.');
+    }
+
     public function reports(): View
     {
-        return view('modules.reports', [
+        return view('modules.reports-index', [
             'pageTitle' => 'Laporan',
-            'customerCount' => Customer::query()->count(),
-            'ingredientCount' => Ingredient::query()->count(),
-            'menuCount' => MenuItem::query()->count(),
+        ]);
+    }
+
+    public function inventoryReport(): View
+    {
+        $ingredients = Ingredient::query()->orderBy('name')->get();
+        $products = Product::query()
+            ->with('ingredients')
+            ->where('track_stock', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('modules.inventory-report', [
+            'pageTitle' => 'Laporan Persediaan',
+            'ingredients' => $ingredients,
+            'products' => $products,
+            'lowStockIngredients' => $ingredients
+                ->filter(fn (Ingredient $ingredient) => (float) $ingredient->stock <= (float) $ingredient->minimum_stock)
+                ->values(),
+            'lowStockProducts' => $products
+                ->filter(fn (Product $product) => $product->available_quantity <= (float) $product->minimum_stock)
+                ->values(),
+            'ingredientStockValue' => $ingredients->sum(
+                fn (Ingredient $ingredient) => (float) $ingredient->stock * (float) $ingredient->unit_cost
+            ),
+        ]);
+    }
+
+    public function purchaseReport(): View
+    {
+        $purchases = IngredientPurchase::query()
+            ->with('items')
+            ->latest('purchase_date')
+            ->latest()
+            ->limit(100)
+            ->get();
+
+        return view('modules.purchase-report', [
+            'pageTitle' => 'Laporan Pembelian',
+            'purchaseCount' => IngredientPurchase::query()->count(),
             'purchaseTotal' => IngredientPurchase::query()->sum('total'),
-            'restaurantOrderTotal' => RestaurantOrder::query()->where('payment_status', 'paid')->sum('total'),
-            'stockValue' => Ingredient::query()->get()->sum(fn (Ingredient $ingredient) => (float) $ingredient->stock * (float) $ingredient->unit_cost),
-            'stockRows' => Ingredient::query()->orderBy('name')->get(),
+            'purchases' => $purchases,
         ]);
     }
 
@@ -432,5 +668,16 @@ class ModuleController extends Controller
         }
 
         return back()->with('success', 'Setting resto berhasil diperbarui.');
+    }
+
+    private function refreshProductCosts(Ingredient $ingredient): void
+    {
+        foreach ($ingredient->products()->with('ingredients')->get() as $product) {
+            $product->update([
+                'cost_price' => $product->ingredients->sum(
+                    fn (Ingredient $component) => (float) $component->unit_cost * (float) $component->pivot->quantity
+                ),
+            ]);
+        }
     }
 }

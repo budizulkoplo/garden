@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToCompanyUnit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PosPreOrder extends Model
+{
+    use BelongsToCompanyUnit;
+
+    protected $table = 'pos_preorders';
+
+    protected $fillable = [
+        'company_unit_id',
+        'customer_id',
+        'pos_sale_id',
+        'order_number',
+        'pickup_at',
+        'customer_name',
+        'customer_phone',
+        'status',
+        'subtotal',
+        'discount',
+        'total',
+        'notes',
+        'created_by',
+    ];
+
+    protected $casts = [
+        'pickup_at' => 'datetime',
+        'subtotal' => 'decimal:2',
+        'discount' => 'decimal:2',
+        'total' => 'decimal:2',
+    ];
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(PosSale::class, 'pos_sale_id');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(PosPreOrderItem::class, 'pos_preorder_id');
+    }
+}

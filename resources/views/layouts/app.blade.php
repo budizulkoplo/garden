@@ -3,13 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Resto Catering - @yield('title')</title>
+    <title>Garden System - @yield('title')</title>
 
 
     <link rel="stylesheet" href="{!! asset('css/vendor.css') !!}" />
     <link rel="stylesheet" href="{!! asset('css/app.css') !!}" />
+    <link rel="stylesheet" href="{{ asset('css/theme-emerald.css') }}" />
     <link rel="stylesheet" href="{{ asset('css/plugins/select2/select2.min.css') }}" />
     <link rel="stylesheet" href="{{ asset('css/plugins/dataTables/datatables.min.css') }}" />
+    <link rel="stylesheet" href="{{ asset('css/plugins/toastr/toastr.min.css') }}" />
+    <link rel="stylesheet" href="{{ asset('css/plugins/sweetalert/sweetalert.css') }}" />
 
 </head>
 <body>
@@ -42,7 +45,78 @@
 <script src="{{ asset('js/plugins/metisMenu/jquery.metisMenu.js') }}"></script>
 <script src="{{ asset('js/plugins/select2/select2.full.min.js') }}"></script>
 <script src="{{ asset('js/plugins/dataTables/datatables.min.js') }}"></script>
+<script src="{{ asset('js/plugins/toastr/toastr.min.js') }}"></script>
+<script src="{{ asset('js/plugins/sweetalert/sweetalert.min.js') }}"></script>
 <script>
+    if (window.toastr) {
+        window.toastr.options = {
+            closeButton: true,
+            progressBar: true,
+            positionClass: 'toast-bottom-right',
+            timeOut: 3500,
+        };
+        @if (session('success'))
+            window.toastr.success(@json(session('success')));
+        @endif
+        @if (session('error'))
+            window.toastr.error(@json(session('error')));
+        @endif
+        @if ($errors->any())
+            window.toastr.error(@json($errors->first()));
+        @endif
+    }
+
+    document.addEventListener('click', function (event) {
+        const openButton = event.target.closest('[data-open-form]');
+        const closeButton = event.target.closest('[data-close-form]');
+        const targetId = openButton
+            ? openButton.dataset.openForm
+            : (closeButton ? closeButton.dataset.closeForm : null);
+        if (!targetId) {
+            return;
+        }
+
+        const panel = document.getElementById(targetId);
+        if (!panel) {
+            return;
+        }
+
+        panel.hidden = Boolean(closeButton);
+        if (openButton) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+
+    document.addEventListener('submit', function (event) {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.classList.contains('js-confirm-delete')) {
+            return;
+        }
+
+        event.preventDefault();
+        if (!window.swal) {
+            if (window.confirm(form.dataset.confirmMessage || 'Data yang sudah dihapus tidak dapat dipulihkan. Lanjutkan?')) {
+                form.submit();
+            }
+            return;
+        }
+
+        window.swal({
+            title: form.dataset.confirmTitle || 'Hapus data ini?',
+            text: form.dataset.confirmMessage || 'Data yang sudah dihapus tidak dapat dipulihkan.',
+            type: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc3545',
+            confirmButtonText: 'Ya, hapus',
+            cancelButtonText: 'Batal',
+            closeOnConfirm: true,
+        }, function (confirmed) {
+            if (confirmed) {
+                form.submit();
+            }
+        });
+    });
+
     (function () {
         if (!window.jQuery) {
             return;
@@ -139,7 +213,7 @@
             $('.js-datatable').each(function () {
                 const $table = $(this);
 
-                if ($.fn.DataTable.isDataTable(this)) {
+                if ($.fn.DataTable.isDataTable(this) || $table.find('tbody [colspan]').length) {
                     return;
                 }
 

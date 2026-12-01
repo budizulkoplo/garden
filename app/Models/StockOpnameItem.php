@@ -2,14 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompanyUnit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockOpnameItem extends Model
 {
+    use BelongsToCompanyUnit;
+
     protected $fillable = [
+        'company_unit_id',
         'stock_opname_id',
+        'item_type',
         'ingredient_id',
+        'product_id',
         'ingredient_name',
         'system_stock',
         'actual_stock',
@@ -27,5 +33,10 @@ class StockOpnameItem extends Model
     public function stockOpname(): BelongsTo
     {
         return $this->belongsTo(StockOpname::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
     }
 }

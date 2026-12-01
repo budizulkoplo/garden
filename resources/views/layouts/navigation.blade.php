@@ -1,6 +1,5 @@
 @php
-    use App\Models\RestaurantProfile;
-    use App\Models\Setting;
+    use App\Models\CompanyUnit;
     use App\Models\User;
     use Illuminate\Support\Facades\Route;
     use Illuminate\Support\Facades\Schema;
@@ -11,9 +10,10 @@
     $userLevel = Session::get('level', 'User');
     $userFoto = Session::get('foto');
     $currentUser = $isLoggedIn ? User::query()->find(Session::get('user_id')) : null;
-    $profile = class_exists(RestaurantProfile::class) ? RestaurantProfile::query()->first() : null;
-    $legacySetting = Schema::hasTable('setting') ? Setting::query()->first() : null;
-    $appName = $profile->name ?? $legacySetting->nama_perusahaan ?? 'Resto Catering';
+    $activeCompanyUnit = $isLoggedIn && Session::get('company_unit_id')
+        ? CompanyUnit::query()->find(Session::get('company_unit_id'))
+        : null;
+    $appName = $activeCompanyUnit?->name ?? 'Garden System';
     $displayName = collect(explode(' ', trim($userName)))->filter()->values();
     $shortName = $displayName->count() > 1
         ? $displayName->first() . ' ' . $displayName->slice(1)->map(fn ($item) => strtoupper(substr($item, 0, 1)) . '.')->implode('')
@@ -44,30 +44,49 @@
 
     $menuGroups = [
         [
-            'heading' => 'Operasional',
+            'heading' => 'Penjualan',
             'items' => [
-                ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'fa-th-large', 'permission' => 'dashboard.view'],
-                ['label' => 'Kalender Catering', 'route' => 'catering.calendar', 'icon' => 'fa-calendar', 'permission' => 'catering-orders.view'],
-                ['label' => 'Order Resto', 'route' => 'restaurant-orders.index', 'icon' => 'fa-cutlery', 'permission' => 'restaurant-orders.view'],
-                ['label' => 'Display Dapur', 'route' => 'kitchen.index', 'icon' => 'fa-television', 'permission' => 'restaurant-orders.view'],
+                ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'fa-th-large'],
+                ['label' => 'Kasir POS', 'route' => 'pos.index', 'icon' => 'fa-shopping-cart'],
+                ['label' => 'Pre-order', 'route' => 'preorders.index', 'icon' => 'fa-calendar-check-o'],
             ],
         ],
         [
-            'heading' => 'Master Data',
+            'heading' => 'Laporan',
             'items' => [
-                ['label' => 'Customer', 'route' => 'customers.index', 'icon' => 'fa-users', 'permission' => 'customers.view'],
-                ['label' => 'Bahan Baku', 'route' => 'ingredients.index', 'icon' => 'fa-cubes', 'permission' => 'ingredients.view'],
-                ['label' => 'Menu', 'route' => 'menu-items.index', 'icon' => 'fa-book', 'permission' => 'menu-items.view'],
-                ['label' => 'Meja & QR', 'route' => 'tables.index', 'icon' => 'fa-qrcode', 'permission' => 'dining-tables.view'],
+                [
+                    'label' => 'Laporan',
+                    'route' => 'reports.index',
+                    'icon' => 'fa-line-chart',
+                    'children' => [
+                        ['label' => 'Ringkasan', 'route' => 'reports.index'],
+                        ['label' => 'Penjualan', 'route' => 'reports.sales'],
+                        ['label' => 'Persediaan', 'route' => 'reports.inventory'],
+                        ['label' => 'Pembelian', 'route' => 'reports.purchases'],
+                    ],
+                ],
             ],
         ],
         [
-            'heading' => 'Manajemen',
+            'heading' => 'Data Unit',
             'items' => [
-                ['label' => 'Belanja Bahan', 'route' => 'purchases.index', 'icon' => 'fa-shopping-cart', 'permission' => 'purchases.view'],
-                ['label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'icon' => 'fa-check-square-o', 'permission' => 'stock-opnames.view'],
-                ['label' => 'Laporan', 'route' => 'reports.index', 'icon' => 'fa-line-chart', 'permission' => 'reports.view'],
-                ['label' => 'Setting', 'route' => 'settings.index', 'icon' => 'fa-cogs', 'permission' => 'settings.view'],
+                ['label' => 'Produk & Stok', 'route' => 'products.index', 'icon' => 'fa-cubes'],
+                ['label' => 'Customer', 'route' => 'customers.index', 'icon' => 'fa-users'],
+            ],
+        ],
+        [
+            'heading' => 'Persediaan',
+            'items' => [
+                ['label' => 'Bahan Baku', 'route' => 'ingredients.index', 'icon' => 'fa-leaf'],
+                ['label' => 'Belanja Stok', 'route' => 'purchases.index', 'icon' => 'fa-cart-plus'],
+                ['label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'icon' => 'fa-exchange'],
+                ['label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'icon' => 'fa-check-square-o'],
+            ],
+        ],
+        [
+            'heading' => 'Administrasi',
+            'items' => [
+                ['label' => 'Unit & Pengguna', 'route' => 'company-units.index', 'icon' => 'fa-building', 'system_admin' => true],
             ],
         ],
     ];
@@ -102,7 +121,7 @@
                             <span class="text-muted text-xs block">{{ strtoupper($userLevel) }} <b class="caret"></b></span>
                         </a>
                         <ul class="dropdown-menu animated fadeInRight m-t-xs">
-                            <li><a class="dropdown-item" href="{{ route('settings.index') }}">Pengaturan</a></li>
+                            <li><a class="dropdown-item" href="{{ route('dashboard') }}">Dashboard</a></li>
                             <li class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{{ route('logout') }}">Logout</a></li>
                         </ul>
@@ -126,18 +145,45 @@
 
                 @foreach ($menuGroups as $group)
                     @php
-                        $groupItems = collect($group['items'])->filter(fn ($item) => Route::has($item['route']) && $canAccess($item['permission']));
+                        $groupItems = collect($group['items'])->filter(function ($item) use ($canAccess, $currentUser) {
+                            if (! Route::has($item['route'])) {
+                                return false;
+                            }
+
+                            if (! empty($item['system_admin']) && ! $currentUser?->is_system_admin) {
+                                return false;
+                            }
+
+                            return ! isset($item['permission']) || $canAccess($item['permission']);
+                        });
                     @endphp
 
                     @if ($groupItems->isNotEmpty())
                         <li class="nav-section-title">{{ $group['heading'] }}</li>
                         @foreach ($groupItems as $item)
                             @php $visibleMenus++; @endphp
-                            <li class="{{ request()->routeIs($item['route']) ? 'active' : '' }}">
-                                <a href="{{ route($item['route']) }}">
+                            @php
+                                $childItems = collect($item['children'] ?? [])->filter(fn ($child) => Route::has($child['route']));
+                                $isChildActive = $childItems->contains(fn ($child) => request()->routeIs($child['route']));
+                                $isActive = request()->routeIs($item['route']) || $isChildActive;
+                            @endphp
+                            <li class="{{ $isActive ? 'active' : '' }}">
+                                <a href="{{ $childItems->isNotEmpty() ? '#' : route($item['route']) }}">
                                     <i class="fa {{ $item['icon'] }}"></i>
                                     <span class="nav-label">{{ $item['label'] }}</span>
+                                    @if ($childItems->isNotEmpty())
+                                        <span class="fa arrow"></span>
+                                    @endif
                                 </a>
+                                @if ($childItems->isNotEmpty())
+                                    <ul class="nav nav-second-level">
+                                        @foreach ($childItems as $child)
+                                            <li class="{{ request()->routeIs($child['route']) ? 'active' : '' }}">
+                                                <a href="{{ route($child['route']) }}">{{ $child['label'] }}</a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </li>
                         @endforeach
                     @endif

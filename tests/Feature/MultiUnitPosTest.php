@@ -1,0 +1,605 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\CompanyUnit;
+use App\Models\Ingredient;
+use App\Models\IngredientStockMovement;
+use App\Models\InventoryMovement;
+use App\Models\PosPreOrder;
+use App\Models\PosSale;
+use App\Models\Product;
+use App\Models\StockOpnameItem;
+use App\Models\User;
+use Database\Seeders\CompanyUnitSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class MultiUnitPosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_login_page_has_a_standard_sign_in_form_without_the_catering_calendar(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Garden System')
+            ->assertSee('name="username"', false)
+            ->assertSee('name="password"', false)
+            ->assertDontSee('Kalender Reservasi Catering');
+    }
+
+    public function test_company_unit_seeder_creates_units_and_assigns_existing_users(): void
+    {
+        foreach (['eekhlas', 'budizul', 'amal', 'ayu'] as $username) {
+            User::query()->create([
+                'username' => $username,
+                'name' => ucfirst($username),
+                'password' => Hash::make('A-strong-test-password'),
+                'is_active' => true,
+                'is_system_admin' => false,
+            ]);
+        }
+
+        (new CompanyUnitSeeder())->run();
+
+        $daisy = CompanyUnit::query()->where('code', 'DAISY-CREATIVE')->firstOrFail();
+        $jungle = CompanyUnit::query()->where('code', 'JUNGLE-AQUATIC')->firstOrFail();
+        $this->assertSame('da.jpeg', $daisy->logo_path);
+        $this->assertSame('ja.jpeg', $jungle->logo_path);
+
+        $this->assertDatabaseHas('users', [
+            'username' => 'eekhlas',
+            'company_unit_id' => null,
+            'is_system_admin' => true,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'username' => 'budizul',
+            'company_unit_id' => null,
+            'is_system_admin' => true,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'username' => 'amal',
+            'company_unit_id' => $jungle->id,
+            'is_system_admin' => false,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'username' => 'ayu',
+            'company_unit_id' => $daisy->id,
+            'is_system_admin' => false,
+        ]);
+
+        (new CompanyUnitSeeder())->run();
+        $this->assertSame(2, CompanyUnit::query()->count());
+    }
+
+    public function test_company_unit_seeder_creates_test_accounts_when_a_local_password_is_configured(): void
+    {
+        $key = 'APP_TEST_USER_PASSWORD';
+        $previousGetenv = getenv($key);
+        $hadEnv = array_key_exists($key, $_ENV);
+        $previousEnv = $_ENV[$key] ?? null;
+        $hadServer = array_key_exists($key, $_SERVER);
+        $previousServer = $_SERVER[$key] ?? null;
+        $password = 'temporary-test-password';
+
+        putenv($key . '=' . $password);
+        $_ENV[$key] = $password;
+        $_SERVER[$key] = $password;
+
+        try {
+            (new CompanyUnitSeeder())->run();
+
+            $this->assertSame(4, User::query()->count());
+            $this->assertTrue(Hash::check($password, User::query()->where('username', 'eekhlas')->value('password')));
+            $this->assertSame(
+                CompanyUnit::query()->where('code', 'JUNGLE-AQUATIC')->value('id'),
+                User::query()->where('username', 'amal')->value('company_unit_id')
+            );
+        } finally {
+            if ($previousGetenv === false) {
+                putenv($key);
+            } else {
+                putenv($key . '=' . $previousGetenv);
+            }
+            if ($hadEnv) {
+                $_ENV[$key] = $previousEnv;
+            } else {
+                unset($_ENV[$key]);
+            }
+            if ($hadServer) {
+                $_SERVER[$key] = $previousServer;
+            } else {
+                unset($_SERVER[$key]);
+            }
+        }
+    }
+
+    public function test_unit_user_only_sees_its_own_products(): void
+    {
+        [$firstUnit, $secondUnit, $user] = $this->createUnitsAndUser();
+        Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
+        Product::query()->create($this->productData($secondUnit, 'JUNGLE-1', 'Produk Jungle'));
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Produk Daisy')
+            ->assertDontSee('Produk Jungle');
+    }
+
+    public function test_pos_page_renders_product_data_for_its_client_cart(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->get(route('pos.index'))
+            ->assertOk()
+            ->assertSee('Produk Daisy')
+            ->assertSee('const products =', false);
+    }
+
+    public function test_inventory_pages_render_for_the_active_unit(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $session = $this->userSession($user, $firstUnit);
+
+        foreach ([
+            'ingredients.index',
+            'purchases.index',
+            'inventory.movements',
+            'stock-opnames.index',
+        ] as $routeName) {
+            $this->withSession($session)
+                ->get(route($routeName))
+                ->assertOk();
+        }
+    }
+
+    public function test_preorder_calendar_renders_for_the_active_unit(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $firstUnit->update(['logo_path' => 'da.jpeg']);
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->get(route('preorders.index'))
+            ->assertOk()
+            ->assertSee('Kalender Pre-order')
+            ->assertSee('Pengambilan mendekat')
+            ->assertSee('Daisy Creative logo')
+            ->assertSee(asset('da.jpeg'), false);
+    }
+
+    public function test_system_admin_can_upload_a_company_unit_logo(): void
+    {
+        Storage::fake('public');
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $admin = User::query()->create([
+            'username' => 'garden-admin',
+            'name' => 'Garden Admin',
+            'password' => Hash::make('A-strong-test-password'),
+            'level' => 'superadmin',
+            'is_active' => true,
+            'is_system_admin' => true,
+        ]);
+        $session = $this->userSession($admin, $firstUnit);
+        $session['name'] = $admin->name;
+        $session['level'] = $admin->level;
+        $logo = UploadedFile::fake()->image('daisy-logo.png');
+
+        $this->withSession($session)
+            ->get(route('company-units.index'))
+            ->assertOk()
+            ->assertSee('unit-card')
+            ->assertSee('Tambah unit');
+
+        $this->withSession($session)
+            ->post(route('company-units.update', $firstUnit), [
+                'name' => $firstUnit->name,
+                'phone' => '',
+                'email' => '',
+                'address' => '',
+                'is_active' => 1,
+                'logo' => $logo,
+            ])
+            ->assertRedirect();
+
+        $logoPath = $firstUnit->fresh()->logo_path;
+        $this->assertStringStartsWith('company-units/', $logoPath);
+        Storage::disk('public')->assertExists($logoPath);
+    }
+
+    public function test_dashboard_shows_upcoming_preorder_pickup_notifications(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        PosPreOrder::query()->create([
+            'company_unit_id' => $firstUnit->id,
+            'order_number' => 'PRE-TEST-0001',
+            'pickup_at' => now()->addHours(2),
+            'customer_name' => 'Customer Hari Ini',
+            'status' => 'ready',
+            'subtotal' => 100,
+            'discount' => 0,
+            'total' => 100,
+        ]);
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Pengingat pengambilan pre-order')
+            ->assertSee('Customer Hari Ini');
+    }
+
+    public function test_preorder_reserves_stock_and_cancellation_releases_it(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
+        $session = $this->userSession($user, $firstUnit);
+
+        $response = $this->withSession($session)->post(route('preorders.store'), [
+            'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer Test',
+            'customer_phone' => '08123456789',
+            'discount' => 0,
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ]);
+
+        $preOrder = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $response->assertRedirect(route('preorders.index', [
+            'month' => $preOrder->pickup_at->month,
+            'year' => $preOrder->pickup_at->year,
+        ]));
+        $this->assertSame(8.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+        $reservationMovement = InventoryMovement::withoutGlobalScopes()
+            ->where('pos_preorder_id', $preOrder->id)
+            ->where('type', 'preorder_reserve')
+            ->firstOrFail();
+        $this->assertSame(-2.0, (float) $reservationMovement->quantity);
+
+        $this->withSession($session)->post(route('preorders.status', $preOrder), [
+            'status' => 'cancelled',
+        ])->assertSessionHas('success');
+
+        $this->assertSame(10.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+        $this->assertSame('cancelled', $preOrder->fresh()->status);
+    }
+
+    public function test_preorder_rejects_products_from_another_unit_without_reserving_stock(): void
+    {
+        [$firstUnit, $secondUnit, $user] = $this->createUnitsAndUser();
+        $otherProduct = Product::query()->create($this->productData($secondUnit, 'JUNGLE-1', 'Produk Jungle'));
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->from(route('preorders.index'))
+            ->post(route('preorders.store'), [
+                'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+                'customer_name' => 'Customer Test',
+                'items' => [['product_id' => $otherProduct->id, 'quantity' => 1]],
+            ])
+            ->assertRedirect(route('preorders.index'))
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(0, PosPreOrder::withoutGlobalScopes()->count());
+        $this->assertSame(10.0, (float) Product::withoutGlobalScopes()->findOrFail($otherProduct->id)->stock);
+    }
+
+    public function test_picking_up_a_preorder_creates_a_sale_without_deducting_reserved_stock_twice(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer Test',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ]);
+        $preOrder = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->withSession($session)->post(route('preorders.status', $preOrder), [
+            'status' => 'ready',
+        ])->assertSessionHas('success');
+
+        $this->withSession($session)->post(route('preorders.status', $preOrder), [
+            'status' => 'completed',
+            'payment_method' => 'cash',
+            'amount_received' => 200,
+        ])->assertSessionHas('success');
+
+        $preOrder->refresh();
+        $this->assertSame('completed', $preOrder->status);
+        $this->assertNotNull($preOrder->pos_sale_id);
+        $this->assertSame(1, PosSale::withoutGlobalScopes()->count());
+        $this->assertSame(8.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+    }
+
+    public function test_preorder_pickup_requires_full_payment_and_preserves_reservation_on_failure(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer Test',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ]);
+        $preOrder = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->withSession($session)->post(route('preorders.status', $preOrder), [
+            'status' => 'ready',
+        ]);
+
+        $this->withSession($session)->from(route('preorders.index'))->post(route('preorders.status', $preOrder), [
+            'status' => 'completed',
+            'payment_method' => 'cash',
+            'amount_received' => 100,
+        ])->assertRedirect(route('preorders.index'))->assertSessionHasErrors('amount_received');
+
+        $this->assertSame('ready', $preOrder->fresh()->status);
+        $this->assertSame(0, PosSale::withoutGlobalScopes()->count());
+        $this->assertSame(8.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+    }
+
+    public function test_cash_sale_is_scoped_and_decreases_only_its_unit_stock(): void
+    {
+        [$firstUnit, $secondUnit, $user] = $this->createUnitsAndUser();
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
+        $otherProduct = Product::query()->create($this->productData($secondUnit, 'JUNGLE-1', 'Produk Jungle'));
+
+        $response = $this->withSession($this->userSession($user, $firstUnit))
+            ->post(route('pos.store'), [
+                'items' => [['product_id' => $product->id, 'quantity' => 2]],
+                'discount' => 0,
+                'payment_method' => 'cash',
+                'amount_received' => 250,
+            ]);
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $response->assertRedirect(route('pos.receipt', $sale));
+        $this->assertSame('200.00', $sale->total);
+        $this->assertSame(8.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+        $this->assertSame(10.0, (float) Product::withoutGlobalScopes()->findOrFail($otherProduct->id)->stock);
+        $this->assertSame(1, $sale->items()->count());
+    }
+
+    public function test_sale_consumes_recipe_ingredients_and_records_recipe_cost(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-1', 'Biji kopi', 10, 20);
+        $product = $this->createRecipeProduct($firstUnit, $ingredient, 'DAISY-RECIPE-1');
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->post(route('pos.store'), [
+                'items' => [['product_id' => $product->id, 'quantity' => 2]],
+                'payment_method' => 'cash',
+                'amount_received' => 200,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(6.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('40.00', $sale->items()->firstOrFail()->unit_cost);
+        $this->assertSame(-4.0, (float) IngredientStockMovement::withoutGlobalScopes()
+            ->where('pos_sale_id', $sale->id)
+            ->value('quantity'));
+    }
+
+    public function test_product_recipe_creation_calculates_hpp_and_stock_purchase_refreshes_it(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-3', 'Kemasan kaca', 10, 20);
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('products.store'), [
+            'name' => 'Produk Racikan',
+            'unit' => 'pcs',
+            'cost_price' => 0,
+            'selling_price' => 100,
+            'opening_stock' => 0,
+            'minimum_stock' => 0,
+            'track_stock' => 1,
+            'ingredients' => [
+                ['ingredient_id' => $ingredient->id, 'quantity' => 2],
+            ],
+        ])->assertSessionHas('success');
+
+        $product = Product::query()->where('name', 'Produk Racikan')->firstOrFail();
+        $this->assertSame(40.0, $product->recipe_cost);
+        $this->withSession($session)
+            ->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Produk Racikan')
+            ->assertSee('Resep bahan baku');
+
+        $this->withSession($session)->post(route('purchases.store'), [
+            'purchase_date' => today()->toDateString(),
+            'supplier_name' => 'Supplier Test',
+            'items' => [
+                ['ingredient_id' => $ingredient->id, 'qty' => 10, 'unit_price' => 40],
+            ],
+        ])->assertSessionHas('success');
+
+        $this->assertSame(20.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->assertSame(30.0, Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->unit_cost);
+        $this->assertSame(60.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->cost_price);
+    }
+
+    public function test_manual_stock_movement_and_stock_opname_update_ingredient_balance(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-4', 'Botol kecil', 10, 5);
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('inventory.movements.store'), [
+            'item_type' => 'ingredient',
+            'item_id' => $ingredient->id,
+            'direction' => 'out',
+            'quantity' => 3,
+            'notes' => 'Barang rusak',
+        ])->assertSessionHas('success');
+
+        $this->assertSame(7.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+
+        $this->withSession($session)->post(route('stock-opnames.store'), [
+            'opname_date' => today()->toDateString(),
+            'notes' => 'Hitung fisik',
+            'items' => [[
+                'item_type' => 'ingredient',
+                'item_id' => $ingredient->id,
+                'actual_stock' => 5,
+                'notes' => 'Selisih hitung',
+            ]],
+        ])->assertSessionHas('success');
+
+        $this->assertSame(5.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->assertSame(-2.0, (float) StockOpnameItem::withoutGlobalScopes()->firstOrFail()->difference);
+    }
+
+    public function test_recipe_preorder_reserves_ingredients_and_cancellation_releases_them(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-2', 'Kertas kemasan', 10, 5);
+        $product = $this->createRecipeProduct($firstUnit, $ingredient, 'DAISY-RECIPE-2');
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer Resep',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ])->assertRedirect();
+
+        $preOrder = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(6.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->assertSame(-4.0, (float) IngredientStockMovement::withoutGlobalScopes()
+            ->where('pos_preorder_id', $preOrder->id)
+            ->where('type', 'preorder_reserve')
+            ->value('quantity'));
+
+        $this->withSession($session)->post(route('preorders.status', $preOrder), [
+            'status' => 'cancelled',
+        ])->assertSessionHas('success');
+
+        $this->assertSame(10.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+    }
+
+    public function test_user_cannot_open_another_units_receipt(): void
+    {
+        [$firstUnit, $secondUnit, $user] = $this->createUnitsAndUser();
+        $sale = PosSale::query()->create([
+            'company_unit_id' => $secondUnit->id,
+            'invoice_number' => 'POS-JUNGLE-20261201-0001',
+            'sale_date' => now(),
+            'subtotal' => 10,
+            'discount' => 0,
+            'total' => 10,
+            'amount_received' => 10,
+            'change_amount' => 0,
+            'payment_method' => 'cash',
+            'status' => 'paid',
+        ]);
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->get(route('pos.receipt', $sale))
+            ->assertNotFound();
+    }
+
+    public function test_pos_rejects_a_product_from_another_unit(): void
+    {
+        [$firstUnit, $secondUnit, $user] = $this->createUnitsAndUser();
+        $otherProduct = Product::query()->create($this->productData($secondUnit, 'JUNGLE-1', 'Produk Jungle'));
+
+        $this->withSession($this->userSession($user, $firstUnit))
+            ->from(route('pos.index'))
+            ->post(route('pos.store'), [
+                'items' => [['product_id' => $otherProduct->id, 'quantity' => 1]],
+                'payment_method' => 'cash',
+                'amount_received' => 100,
+            ])
+            ->assertRedirect(route('pos.index'))
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(0, PosSale::withoutGlobalScopes()->count());
+        $this->assertSame(10.0, (float) Product::withoutGlobalScopes()->findOrFail($otherProduct->id)->stock);
+    }
+
+    private function createUnitsAndUser(): array
+    {
+        $firstUnit = CompanyUnit::query()->create([
+            'code' => 'TEST-UNIT-A',
+            'name' => 'Daisy Creative',
+            'is_active' => true,
+        ]);
+        $secondUnit = CompanyUnit::query()->create([
+            'code' => 'TEST-UNIT-B',
+            'name' => 'Jungle Aquatic',
+            'is_active' => true,
+        ]);
+        $user = User::query()->create([
+            'company_unit_id' => $firstUnit->id,
+            'username' => 'ayu',
+            'name' => 'Ayu',
+            'password' => Hash::make('A-strong-test-password'),
+            'level' => 'cashier',
+            'is_active' => true,
+            'is_system_admin' => false,
+        ]);
+
+        return [$firstUnit, $secondUnit, $user];
+    }
+
+    private function productData(CompanyUnit $unit, string $sku, string $name): array
+    {
+        return [
+            'company_unit_id' => $unit->id,
+            'sku' => $sku,
+            'name' => $name,
+            'unit' => 'pcs',
+            'cost_price' => 50,
+            'selling_price' => 100,
+            'stock' => 10,
+            'minimum_stock' => 1,
+            'track_stock' => true,
+            'is_active' => true,
+        ];
+    }
+
+    private function createIngredient(CompanyUnit $unit, string $code, string $name, float $stock, float $unitCost): Ingredient
+    {
+        return Ingredient::query()->create([
+            'company_unit_id' => $unit->id,
+            'code' => $code,
+            'name' => $name,
+            'unit' => 'pcs',
+            'stock' => $stock,
+            'minimum_stock' => 1,
+            'latest_purchase_price' => $unitCost,
+            'price_unit_quantity' => 1,
+            'is_active' => true,
+        ]);
+    }
+
+    private function createRecipeProduct(CompanyUnit $unit, Ingredient $ingredient, string $sku): Product
+    {
+        $product = Product::query()->create($this->productData($unit, $sku, 'Produk Resep'));
+        $product->update(['stock' => 0]);
+        $product->ingredients()->attach($ingredient->id, [
+            'company_unit_id' => $unit->id,
+            'quantity' => 2,
+            'unit' => $ingredient->unit,
+        ]);
+
+        return $product;
+    }
+
+    private function userSession(User $user, CompanyUnit $unit): array
+    {
+        return [
+            'login' => true,
+            'user_id' => $user->id,
+            'company_unit_id' => $unit->id,
+        ];
+    }
+}

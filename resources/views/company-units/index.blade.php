@@ -1,0 +1,209 @@
+@extends('layouts.app')
+
+@section('title', 'Unit & Pengguna')
+
+@section('content')
+    <div class="wrapper wrapper-content animated fadeInRight">
+        <div class="row"><div class="col-lg-12">
+            <div class="ibox">
+                <div class="ibox-title unit-list-heading">
+                    <div><h5>Unit Toko</h5><small class="text-muted">Kelola profil, logo, dan akses unit Garden System.</small></div>
+                    <button class="btn btn-primary btn-sm" type="button" data-toggle="modal" data-target="#createUnitModal"><i class="fa fa-plus"></i> Tambah unit</button>
+                </div>
+                <div class="ibox-content">
+                    <div class="unit-card-grid">
+                    @forelse ($units as $unit)
+                        <article class="unit-card">
+                            <div class="unit-card-identity">
+                                <div class="unit-logo-frame">
+                                    @if ($unit->logo_url)
+                                        <img src="{{ $unit->logo_url }}" alt="Logo {{ $unit->name }}">
+                                    @else
+                                        <i class="fa fa-building-o" aria-hidden="true"></i>
+                                    @endif
+                                </div>
+                                <div class="unit-card-name">
+                                    <h4>{{ $unit->name }}</h4>
+                                    <span class="text-muted">{{ $unit->code }}</span>
+                                </div>
+                            </div>
+                            <div class="unit-card-meta">
+                                <span><i class="fa fa-users"></i> {{ $unit->users_count }} pengguna</span>
+                                <span class="label label-{{ $unit->is_active ? 'success' : 'default' }}">{{ $unit->is_active ? 'Aktif' : 'Nonaktif' }}</span>
+                            </div>
+                            @if ($unit->phone)<p class="unit-contact"><i class="fa fa-phone"></i> {{ $unit->phone }}</p>@endif
+                            @if ($unit->address)<p class="unit-address">{{ $unit->address }}</p>@endif
+                            <div class="unit-card-actions">
+                                @if ($unit->is_active)
+                                    <form method="POST" action="{{ route('company-units.switch') }}">
+                                        @csrf
+                                        <input type="hidden" name="company_unit_id" value="{{ $unit->id }}">
+                                        <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-check"></i> Gunakan unit</button>
+                                    </form>
+                                @else
+                                    <span></span>
+                                @endif
+                                <button class="btn btn-default btn-sm" type="button" data-toggle="modal" data-target="#editUnitModal{{ $unit->id }}"><i class="fa fa-pencil"></i> Ubah</button>
+                            </div>
+                        </article>
+
+                        <div class="modal fade" id="editUnitModal{{ $unit->id }}" tabindex="-1" role="dialog" aria-labelledby="editUnitTitle{{ $unit->id }}">
+                            <div class="modal-dialog" role="document"><div class="modal-content">
+                                <form method="POST" action="{{ route('company-units.update', $unit) }}" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button><h4 class="modal-title" id="editUnitTitle{{ $unit->id }}">Ubah unit toko</h4></div>
+                                    <div class="modal-body">
+                                        <div class="form-group"><label for="unitName{{ $unit->id }}">Nama unit</label><input id="unitName{{ $unit->id }}" name="name" class="form-control" value="{{ $unit->name }}" maxlength="255" required></div>
+                                        <div class="row">
+                                            <div class="col-sm-6 form-group"><label for="unitPhone{{ $unit->id }}">Telepon</label><input id="unitPhone{{ $unit->id }}" name="phone" class="form-control" value="{{ $unit->phone }}" maxlength="50"></div>
+                                            <div class="col-sm-6 form-group"><label for="unitEmail{{ $unit->id }}">Email</label><input id="unitEmail{{ $unit->id }}" name="email" type="email" class="form-control" value="{{ $unit->email }}" maxlength="255"></div>
+                                        </div>
+                                        <div class="form-group"><label for="unitAddress{{ $unit->id }}">Alamat</label><textarea id="unitAddress{{ $unit->id }}" name="address" class="form-control" rows="2">{{ $unit->address }}</textarea></div>
+                                        <div class="form-group"><label for="unitStatus{{ $unit->id }}">Status</label><select id="unitStatus{{ $unit->id }}" name="is_active" class="form-control"><option value="1" @selected($unit->is_active)>Aktif</option><option value="0" @selected(! $unit->is_active)>Nonaktif</option></select></div>
+                                        <div class="form-group">
+                                            <label for="unitLogo{{ $unit->id }}">Logo toko (JPG, PNG, atau WebP; maksimal 2 MB)</label>
+                                            <input id="unitLogo{{ $unit->id }}" name="logo" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control">
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button class="btn btn-primary" type="submit">Simpan perubahan</button></div>
+                                </form>
+                            </div></div>
+                        </div>
+                    @empty
+                        <div class="unit-empty-state"><i class="fa fa-building-o"></i><p>Belum ada unit toko. Tambahkan unit pertama untuk mulai mengelola transaksi.</p></div>
+                    @endforelse
+                    </div>
+                </div>
+            </div>
+        </div></div>
+
+        <div class="modal fade" id="createUnitModal" tabindex="-1" role="dialog" aria-labelledby="createUnitTitle">
+            <div class="modal-dialog" role="document"><div class="modal-content">
+                <form method="POST" action="{{ route('company-units.store') }}">
+                    @csrf
+                    <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button><h4 class="modal-title" id="createUnitTitle">Tambah unit toko</h4></div>
+                    <div class="modal-body">
+                        <div class="form-group"><label for="newUnitName">Nama unit</label><input id="newUnitName" name="name" class="form-control" maxlength="255" required placeholder="Nama unit baru"></div>
+                        <div class="row">
+                            <div class="col-sm-6 form-group"><label for="newUnitPhone">Telepon</label><input id="newUnitPhone" name="phone" class="form-control" maxlength="50"></div>
+                            <div class="col-sm-6 form-group"><label for="newUnitEmail">Email</label><input id="newUnitEmail" name="email" type="email" class="form-control" maxlength="255"></div>
+                        </div>
+                        <div class="form-group"><label for="newUnitAddress">Alamat</label><textarea id="newUnitAddress" name="address" class="form-control" rows="2"></textarea></div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button class="btn btn-primary" type="submit">Tambah unit</button></div>
+                </form>
+            </div></div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-5">
+                <div class="ibox">
+                    <div class="ibox-title"><h5>Tambah Pengguna</h5></div>
+                    <div class="ibox-content">
+                        <form method="POST" action="{{ route('users.store') }}">
+                            @csrf
+                            <div class="form-group"><label>Nama</label><input name="name" class="form-control" maxlength="255" required></div>
+                            <div class="form-group"><label>Username</label><input name="username" class="form-control" autocomplete="off" maxlength="255" required></div>
+                            <div class="form-group"><label>Email</label><input name="email" type="email" class="form-control"></div>
+                            <div class="form-group"><label>Unit</label>
+                                <select name="company_unit_id" id="newUserUnit" class="form-control" required>
+                                    @foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach
+                                </select>
+                            </div>
+                            <div class="checkbox"><label><input type="checkbox" name="is_system_admin" value="1" id="newUserSystemAdmin"> Admin sistem (akses seluruh unit)</label></div>
+                            <div class="form-group"><label>Password baru (minimal 12 karakter)</label><input name="password" type="password" class="form-control" autocomplete="new-password" required></div>
+                            <div class="form-group"><label>Ulangi password</label><input name="password_confirmation" type="password" class="form-control" autocomplete="new-password" required></div>
+                            <button class="btn btn-primary" type="submit">Buat akun</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="ibox">
+                    <div class="ibox-title"><h5>Akses Pengguna ke Unit</h5></div>
+                    <div class="ibox-content table-responsive">
+                        <table class="table table-hover">
+                            <thead><tr><th>Pengguna</th><th>Akses sekarang</th><th>Ubah akses</th></tr></thead>
+                            <tbody>
+                            @forelse ($users as $user)
+                                <tr>
+                                    <td>{{ $user->name }}<br><small class="text-muted">{{ $user->username }}</small></td>
+                                    <td>@if ($user->is_system_admin)<span class="label label-primary">Admin sistem</span>@else{{ $user->companyUnit?->name ?? 'Belum ditetapkan' }}@endif</td>
+                                    <td>
+                                        @if ($user->is_system_admin)
+                                            <form method="POST" action="{{ route('users.system-admin', $user) }}" class="user-access-form">
+                                                @csrf
+                                                <input type="hidden" name="is_system_admin" value="0">
+                                                <select name="company_unit_id" class="form-control input-sm" required>
+                                                    @foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach
+                                                </select>
+                                                <button class="btn btn-xs btn-default" type="submit">Jadikan user unit</button>
+                                            </form>
+                                        @else
+                                            <form method="POST" action="{{ route('users.assign', $user) }}" class="user-access-form">
+                                                @csrf
+                                                <select name="company_unit_id" class="form-control input-sm" required>
+                                                    @foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}" @selected($user->company_unit_id === $unit->id)>{{ $unit->name }}</option>@endforeach
+                                                </select>
+                                                <button class="btn btn-xs btn-primary" type="submit">Simpan unit</button>
+                                            </form>
+                                            <form method="POST" action="{{ route('users.system-admin', $user) }}" class="m-t-xs">
+                                                @csrf
+                                                <input type="hidden" name="is_system_admin" value="1">
+                                                <button class="btn btn-xs btn-warning" type="submit">Jadikan admin sistem</button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-center text-muted">Belum ada pengguna unit.</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@section('scripts')
+    @parent
+    <style>
+        .unit-list-heading,.unit-card-identity,.unit-card-meta,.unit-card-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+        .unit-list-heading h5 { margin-bottom:4px; }
+        .unit-card-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
+        .unit-card { min-width:0; padding:18px; border:1px solid #e6eee9; border-radius:10px; background:#fff; box-shadow:0 3px 12px rgba(17,70,50,.05); }
+        .unit-card-identity { justify-content:flex-start; min-width:0; }
+        .unit-logo-frame { display:flex; flex:0 0 64px; align-items:center; justify-content:center; width:64px; height:64px; overflow:hidden; border:1px solid #e5eee9; border-radius:10px; background:#f5fbf7; color:#087f5b; font-size:26px; }
+        .unit-logo-frame img { width:100%; height:100%; object-fit:contain; padding:5px; }
+        .unit-card-name { min-width:0; }
+        .unit-card-name h4 { margin:0 0 5px; overflow-wrap:anywhere; color:#164e3b; font-weight:700; }
+        .unit-card-meta { margin:16px 0 12px; }
+        .unit-card-meta > span:first-child { color:#64766d; font-size:12px; }
+        .unit-contact,.unit-address { color:#60736a; overflow-wrap:anywhere; }
+        .unit-address { min-height:20px; }
+        .unit-card-actions { padding-top:12px; border-top:1px solid #edf2ef; }
+        .unit-card-actions form { margin:0; }
+        .unit-empty-state { grid-column:1/-1; padding:48px 20px; color:#7b8b83; text-align:center; }
+        .unit-empty-state i { color:#46a17a; font-size:34px; }
+        .user-access-form { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+        .user-access-form select { flex:1 1 150px; }
+        @media (max-width:600px) {
+            .unit-list-heading { align-items:flex-start; flex-direction:column; }
+            .unit-card-grid { grid-template-columns:1fr; }
+            .user-access-form { align-items:stretch; flex-direction:column; }
+        }
+    </style>
+    <script>
+        (function () {
+            const checkbox = document.getElementById('newUserSystemAdmin');
+            const unitSelect = document.getElementById('newUserUnit');
+            if (!checkbox || !unitSelect) return;
+            checkbox.addEventListener('change', function () {
+                unitSelect.disabled = checkbox.checked;
+                unitSelect.required = !checkbox.checked;
+            });
+        }());
+    </script>
+@endsection

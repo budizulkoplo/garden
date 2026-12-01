@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompanyUnit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Ingredient extends Model
 {
+    use BelongsToCompanyUnit;
+
     protected $fillable = [
+        'company_unit_id',
         'code',
         'name',
         'unit',
@@ -35,9 +40,21 @@ class Ingredient extends Model
         return $this->hasMany(MenuItemIngredient::class);
     }
 
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'product_ingredients')
+            ->withPivot(['quantity', 'unit'])
+            ->withTimestamps();
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(IngredientStockMovement::class);
+    }
+
     public function getUnitCostAttribute(): float
     {
-        $baseQuantity = max((float) $this->price_unit_quantity, 1);
+        $baseQuantity = max((float) $this->price_unit_quantity, 0.001);
 
         return (float) $this->latest_purchase_price / $baseQuantity;
     }

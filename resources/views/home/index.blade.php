@@ -24,7 +24,7 @@
                                 </p>
                             </div>
                             <div class="col-sm-4 text-right">
-                                <a href="{{ route('catering.calendar') }}" class="btn btn-warning">
+                                <a href="{{ route('catering.calendar') }}" class="btn btn-primary">
                                     <i class="fa fa-calendar"></i> Buka Kalender Catering
                                 </a>
                             </div>
@@ -138,9 +138,9 @@
     @parent
     <style>
         .dashboard-hero {
-            background: linear-gradient(135deg, #0f766e, #1d4ed8);
+            background: linear-gradient(135deg, #064e3b, #059669);
             color: #fff;
-            border-radius: 4px;
+            border-radius: 12px;
         }
 
         .stat-card {

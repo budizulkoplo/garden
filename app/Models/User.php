@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -17,6 +18,8 @@ class User extends Authenticatable
 
     protected $fillable =
     [
+        'company_unit_id',
+        'is_system_admin',
         'username',
         'name',
         'email',
@@ -35,7 +38,14 @@ class User extends Authenticatable
     ];
 
     protected $casts = [
+        'company_unit_id' => 'integer',
+        'is_system_admin' => 'boolean',
         'is_active' => 'boolean',
         'last_login_at' => 'datetime',
     ];
+
+    public function companyUnit(): BelongsTo
+    {
+        return $this->belongsTo(CompanyUnit::class);
+    }
 }

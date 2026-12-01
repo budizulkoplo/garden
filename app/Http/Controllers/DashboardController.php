@@ -2,82 +2,51 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CateringOrder;
+use App\Models\CompanyUnit;
 use App\Models\Customer;
-use App\Models\DiningTable;
-use App\Models\Ingredient;
-use App\Models\MenuItem;
-use Carbon\Carbon;
-use Illuminate\Support\Collection;
+use App\Models\PosPreOrder;
+use App\Models\PosSale;
+use App\Models\Product;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     public function index(): View
     {
-        $now = now()->locale('id');
-        $month = (int) $now->month;
-        $year = (int) $now->year;
+        $todaySales = PosSale::query()->whereDate('sale_date', today());
+        $monthSales = PosSale::query()
+            ->whereMonth('sale_date', now()->month)
+            ->whereYear('sale_date', now()->year);
 
-        $orders = CateringOrder::query()
-            ->with('items')
-            ->whereMonth('event_date', $month)
-            ->whereYear('event_date', $year)
-            ->orderBy('event_date')
-            ->get();
-
-        $paymentSummary = collect([
-            'Belum Dibayar' => $orders->where('payment_status', 'unpaid')->count(),
-            'DP' => $orders->where('payment_status', 'dp')->count(),
-            'Lunas' => $orders->where('payment_status', 'paid')->count(),
-        ]);
-
-        $dailySummary = $orders
-            ->groupBy(fn (CateringOrder $order) => $order->event_date->format('Y-m-d'))
-            ->map(fn (Collection $items, string $date) => [
-                'tanggal' => Carbon::parse($date),
-                'total' => $items->count(),
-            ])
-            ->sortByDesc('total')
-            ->values();
-
-        $topDay = $dailySummary->first();
-
-        return view('home.index', [
-            'pageTitle' => 'Dashboard Resto & Catering',
-            'monthLabel' => $now->translatedFormat('F Y'),
-            'records' => $orders,
-            'paymentSummary' => $paymentSummary,
-            'summaryCards' => [
-                [
-                    'label' => 'Reservasi Catering',
-                    'value' => $orders->count(),
-                    'icon' => 'fa-calendar',
-                    'color' => 'blue',
-                    'subtext' => 'Periode ' . $now->translatedFormat('F Y'),
-                ],
-                [
-                    'label' => 'Customer Aktif',
-                    'value' => Customer::query()->count(),
-                    'icon' => 'fa-users',
-                    'color' => 'navy',
-                ],
-                [
-                    'label' => 'Menu Terdaftar',
-                    'value' => MenuItem::query()->count(),
-                    'icon' => 'fa-cutlery',
-                    'color' => 'yellow',
-                ],
-                [
-                    'label' => 'Bahan Baku',
-                    'value' => Ingredient::query()->count(),
-                    'icon' => 'fa-cubes',
-                    'color' => 'red',
-                    'subtext' => DiningTable::query()->count() . ' meja aktif',
-                ],
-            ],
-            'topDay' => $topDay,
-            'totalRevenue' => $orders->sum('total'),
+        return view('home.pos-dashboard', [
+            'pageTitle' => 'Dashboard',
+            'unit' => CompanyUnit::query()->findOrFail(session('company_unit_id')),
+            'todaySalesCount' => (clone $todaySales)->where('status', 'paid')->count(),
+            'todaySalesTotal' => (clone $todaySales)->where('status', 'paid')->sum('total'),
+            'monthSalesTotal' => (clone $monthSales)->where('status', 'paid')->sum('total'),
+            'productCount' => Product::query()->where('is_active', true)->count(),
+            'customerCount' => Customer::query()->where('is_active', true)->count(),
+            'lowStockCount' => Product::query()
+                ->where('is_active', true)
+                ->where('track_stock', true)
+                ->whereColumn('stock', '<=', 'minimum_stock')
+                ->count(),
+            'recentSales' => PosSale::query()->with('cashier')->latest('sale_date')->limit(8)->get(),
+            'overduePickupCount' => PosPreOrder::query()
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->where('pickup_at', '<', now())
+                ->count(),
+            'todayPickupCount' => PosPreOrder::query()
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->whereDate('pickup_at', today())
+                ->count(),
+            'pickupNotifications' => PosPreOrder::query()
+                ->with('items')
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->where('pickup_at', '<=', now()->addDays(3)->endOfDay())
+                ->orderBy('pickup_at')
+                ->limit(6)
+                ->get(),
         ]);
     }
 }

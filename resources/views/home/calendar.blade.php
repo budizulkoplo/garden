@@ -243,7 +243,7 @@
 @section('scripts')
     @parent
     <style>
-        .catering-page .page-banner { background: linear-gradient(135deg, #0f766e, #2563eb); color: #fff; }
+        .catering-page .page-banner { background: linear-gradient(135deg, #064e3b, #059669); color: #fff; }
         .calendar-legend, .flex-head, .summary-row { display: flex; align-items: center; justify-content: space-between; }
         .calendar-legend { flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
         .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
@@ -251,23 +251,23 @@
         .calendar-weekday { background: #f3f3f4; font-weight: 700; text-align: center; padding: 10px 5px; }
         .calendar-day { min-height: 155px; border: 1px solid #e7eaec; padding: 10px; cursor: pointer; background: #fff; }
         .calendar-day.empty { background: #f8f8f8; cursor: default; }
-        .calendar-day:hover { border-color: #2563eb; box-shadow: 0 10px 20px rgba(37, 99, 235, .12); }
-        .calendar-day.today { border: 2px solid #0f766e; }
+        .calendar-day:hover { border-color: #059669; box-shadow: 0 10px 20px rgba(5, 150, 105, .12); }
+        .calendar-day.today { border: 2px solid #059669; }
         .calendar-day-number { font-size: 18px; font-weight: 700; }
-        .calendar-day-count { float: right; background: #2563eb; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+        .calendar-day-count { float: right; background: #059669; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
         .calendar-status-list { margin-top: 15px; display: flex; flex-direction: column; gap: 6px; }
-        .calendar-detail-item { background: #f8fafb; border-left: 3px solid #2563eb; border-radius: 6px; padding: 6px 8px; }
+        .calendar-detail-item { background: #f8fafb; border-left: 3px solid #059669; border-radius: 6px; padding: 6px 8px; }
         .calendar-detail-name { display: block; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .calendar-detail-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
         .customer-table-wrap, .selected-doctor-list { max-height: 540px; overflow: auto; }
-        .modal-header-cuti { background: linear-gradient(135deg, #2563eb, #0f766e); color: #fff; }
+        .modal-header-cuti { background: linear-gradient(135deg, #064e3b, #059669); color: #fff; }
         .cuti-modal-overlay { position: fixed; inset: 0; background: rgba(43, 53, 66, .55); display: none; align-items: center; justify-content: center; z-index: 2000; padding: 24px; }
         .cuti-modal-overlay.active { display: flex; }
         .cuti-modal-dialog { width: min(1200px, 100%); max-height: calc(100vh - 48px); }
         .cuti-modal-content { background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, .18); }
         .cuti-modal-content .modal-body { max-height: calc(100vh - 190px); overflow: auto; }
         .cuti-modal-close { color: #fff; opacity: 1; }
-        .selected-date { background: #eff6ff; border-left: 4px solid #2563eb; padding: 12px 15px; margin-bottom: 20px; border-radius: 4px; font-weight: 700; }
+        .selected-date { background: #ecfdf5; border-left: 4px solid #059669; padding: 12px 15px; margin-bottom: 20px; border-radius: 4px; font-weight: 700; }
         .section-heading { margin-top: 0; margin-bottom: 15px; }
         .item-row, .existing-order, .empty-state { border: 1px solid #e7eaec; border-radius: 6px; padding: 12px; margin-bottom: 10px; background: #fff; }
         .item-row-grid { display: grid; grid-template-columns: 1.8fr .8fr auto; gap: 10px; align-items: end; }

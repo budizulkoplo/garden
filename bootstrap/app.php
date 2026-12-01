@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'checklogin' => \App\Http\Middleware\CheckLogin::class,
+            'companyunit' => \App\Http\Middleware\EnsureCompanyUnit::class,
+            'systemadmin' => \App\Http\Middleware\EnsureSystemAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

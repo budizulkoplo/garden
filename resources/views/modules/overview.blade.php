@@ -40,9 +40,9 @@
     @parent
     <style>
         .module-hero {
-            background: linear-gradient(135deg, #1e293b, #0f766e);
+            background: linear-gradient(135deg, #064e3b, #059669);
             color: #fff;
-            border-radius: 4px;
+            border-radius: 12px;
         }
     </style>
 @endsection

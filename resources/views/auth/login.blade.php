@@ -32,8 +32,8 @@
             z-index: -1;
 
             background:
-                radial-gradient(circle at top right, rgba(35,198,200,0.32), transparent 28%),
-                linear-gradient(140deg,#0b4f7a 0%,#0f6ea4 50%,#22b8b0 100%);
+                radial-gradient(circle at top right, rgba(16,185,129,0.32), transparent 28%),
+                linear-gradient(140deg,#022c22 0%,#047857 50%,#10b981 100%);
         }
 
         .public-shell {
@@ -131,7 +131,7 @@
             border: 0;
             border-radius: 999px;
             background: #fff;
-            color: #0f6ea4;
+            color: #047857;
             font-weight: 700;
             font-size: 13px;
             padding: 12px 18px;
@@ -212,7 +212,7 @@
         .public-calendar-date {
             font-size: 20px;
             font-weight: 800;
-            color: #0f6ea4;
+            color: #047857;
             margin-bottom: 10px;
         }
 
@@ -226,8 +226,8 @@
         }
 
         .public-calendar-item {
-            background: #f7fbff;
-            border-left: 4px solid #1c84c6;
+            background: #f4fbf7;
+            border-left: 4px solid #059669;
             border-radius: 12px;
             padding: 8px 10px;
         }
@@ -254,9 +254,11 @@
 
         .status-warning { background: #f8ac59; }
         .status-danger { background: #ed5565; }
-        .status-success { background: #1ab394; }
-        .status-primary { background: #1c84c6; }
+        .status-success { background: #10b981; }
+        .status-primary { background: #059669; }
         .status-default { background: #a7b1c2; }
+        .calendar-legend .text-primary { color: #047857; }
+        .calendar-legend .text-success { color: #10b981; }
 
         .public-empty-text {
             font-size: 12px;
@@ -302,7 +304,7 @@
 
         .login-card-header {
             padding: 24px 26px 18px;
-            background: linear-gradient(135deg, #f7fbff, #eef8f8);
+            background: linear-gradient(135deg, #f4fbf7, #ecfdf5);
             border-bottom: 1px solid #e4e7ec;
             display: flex;
             justify-content: space-between;
@@ -315,8 +317,8 @@
             height: 38px;
             border: 0;
             border-radius: 50%;
-            background: rgba(15, 110, 164, 0.08);
-            color: #0f6ea4;
+            background: rgba(5, 150, 105, 0.08);
+            color: #047857;
             font-size: 18px;
         }
 
@@ -333,7 +335,7 @@
             border-radius: 14px;
             background: #fff;
             padding: 8px;
-            box-shadow: 0 10px 22px rgba(28, 132, 198, 0.14);
+            box-shadow: 0 10px 22px rgba(5, 150, 105, 0.14);
         }
 
         .logo-name {
@@ -344,15 +346,15 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 10px 22px rgba(28, 132, 198, 0.14);
+            box-shadow: 0 10px 22px rgba(5, 150, 105, 0.14);
             font-size: 34px;
-            color: #1c84c6;
+            color: #047857;
             margin: 0;
         }
 
         .login-brand-copy h3 {
             margin: 0 0 4px;
-            color: #1c84c6;
+            color: #047857;
             font-weight: 700;
             font-size: 19px;
         }
@@ -371,8 +373,8 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: #eaf5ff;
-            color: #1c84c6;
+            background: #ecfdf5;
+            color: #047857;
             border-radius: 999px;
             padding: 6px 12px;
             font-size: 11px;
@@ -470,14 +472,14 @@
         }
 
         .btn-login-submit {
-            background: linear-gradient(135deg, #1c84c6 0%, #23c6c8 100%);
+            background: linear-gradient(135deg, #047857 0%, #10b981 100%);
             border: none;
             height: 48px;
             font-size: 15px;
             font-weight: 700;
             letter-spacing: .8px;
             border-radius: 14px;
-            box-shadow: 0 12px 24px rgba(28, 132, 198, 0.24);
+            box-shadow: 0 12px 24px rgba(5, 150, 105, 0.24);
             transition: all 0.25s;
             color: white;
             width: 100%;
@@ -486,7 +488,7 @@
 
         .btn-login-submit:hover {
             transform: translateY(-1px);
-            box-shadow: 0 16px 28px rgba(28, 132, 198, 0.3);
+            box-shadow: 0 16px 28px rgba(5, 150, 105, 0.3);
         }
 
         .login-note {

@@ -1,6 +1,6 @@
 <div class="footer">
     <div class="pull-right">
-        Smart Cathering & Resto Management System
+        Garden System
     </div>
     <div>
         <strong>Copyright</strong> Partner in Code Project &copy; 2026

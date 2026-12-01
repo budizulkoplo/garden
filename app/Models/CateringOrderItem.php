@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompanyUnit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CateringOrderItem extends Model
 {
+    use BelongsToCompanyUnit;
+
     protected $fillable = [
+        'company_unit_id',
         'catering_order_id',
         'menu_item_id',
         'menu_name',
