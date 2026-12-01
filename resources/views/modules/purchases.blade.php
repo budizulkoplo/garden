@@ -8,7 +8,7 @@
             <div class="ibox">
                 <div class="ibox-title inventory-list-heading">
                     <div><h5>Belanja Stok</h5><small class="text-muted">Penerimaan bahan baku menambah stok dan memperbarui HPP resep dengan biaya rata-rata tertimbang.</small></div>
-                    <button class="btn btn-primary btn-sm" type="button" data-toggle="modal" data-target="#purchaseModal"><i class="fa fa-plus"></i> Catat belanja</button>
+                    <button class="btn btn-primary btn-sm" type="button" data-open-form="purchaseFormPanel"><i class="fa fa-plus"></i> Catat belanja</button>
                 </div>
                 <div class="ibox-content table-responsive">
                     <table class="table table-hover js-datatable">
@@ -36,12 +36,11 @@
         </div></div>
     </div>
 
-    <div class="modal fade" id="purchaseModal" tabindex="-1" role="dialog" aria-labelledby="purchaseModalTitle">
-        <div class="modal-dialog modal-lg" role="document"><div class="modal-content">
+    <section id="purchaseFormPanel" class="inventory-form-panel" hidden aria-labelledby="purchaseModalTitle">
             <form method="POST" action="{{ route('purchases.store') }}" id="purchaseForm">
                 @csrf
-                <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button><h4 class="modal-title" id="purchaseModalTitle">Catat belanja bahan baku</h4></div>
-                <div class="modal-body">
+                <div class="inventory-form-heading"><div><h4 id="purchaseModalTitle">Catat belanja bahan baku</h4><p class="text-muted">Stok dan HPP bahan diperbarui setelah transaksi disimpan.</p></div><button type="button" class="btn btn-default btn-sm" data-close-form="purchaseFormPanel">Tutup</button></div>
+                <div>
                     <div class="row">
                         <div class="col-sm-4 form-group"><label for="purchaseDate">Tanggal</label><input id="purchaseDate" type="date" name="purchase_date" class="form-control" value="{{ now()->toDateString() }}" required></div>
                         <div class="col-sm-8 form-group"><label for="purchaseSupplier">Supplier</label><input id="purchaseSupplier" type="text" name="supplier_name" class="form-control" maxlength="255"></div>
@@ -51,24 +50,31 @@
                     <div id="purchaseRows"></div>
                     <div class="purchase-total">Perkiraan total: <strong id="purchaseTotal">Rp 0</strong></div>
                 </div>
-                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button type="submit" class="btn btn-primary">Simpan belanja</button></div>
+                <div class="inventory-form-footer"><button type="button" class="btn btn-default" data-close-form="purchaseFormPanel">Batal</button><button type="submit" class="btn btn-primary">Simpan belanja</button></div>
             </form>
-        </div></div>
-    </div>
+    </section>
 @endsection
 
 @section('scripts')
     @parent
     <style>
         .inventory-list-heading,.purchase-items-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-        .inventory-list-heading h5 { margin-bottom:4px; }
+        .inventory-list-heading h5 { display:block; margin-bottom:4px; }
+        .inventory-list-heading > div > small { display:block; }
+        .inventory-form-panel { padding:18px; margin:0 0 20px; border:1px solid #dfece5; border-radius:10px; background:#fff; box-shadow:0 4px 18px rgba(6,78,59,.045); }
+        .inventory-form-heading,.inventory-form-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+        .inventory-form-heading { margin-bottom:16px; }
+        .inventory-form-heading h4 { margin:0 0 5px; color:#065f46; }
+        .inventory-form-heading p { margin:0; }
+        .inventory-form-footer { justify-content:flex-end; padding-top:14px; border-top:1px solid #e8f0ec; }
         .purchase-item { display:block; white-space:nowrap; }
         .purchase-items-heading { padding:8px 0; border-top:1px solid #e8f0ec; }
         .purchase-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(100px,1fr) minmax(115px,1fr) 38px; gap:8px; align-items:end; margin-bottom:10px; }
         .purchase-row .form-group { margin:0; }
         .purchase-total { padding:10px 0 0; text-align:right; color:#065f46; }
         @media (max-width:600px) {
-            .inventory-list-heading { align-items:flex-start; flex-direction:column; }
+            .inventory-list-heading,.inventory-form-heading { align-items:flex-start; flex-direction:column; }
+            .inventory-form-panel { padding:12px; }
             .purchase-row { grid-template-columns:1fr 1fr; }
         }
     </style>

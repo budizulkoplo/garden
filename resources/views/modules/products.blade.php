@@ -157,7 +157,7 @@
                         </div>
                     </div>
                     <div class="inventory-form-footer">
-                        <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-default" data-close-form="productFormPanel">Batal</button>
                         <button type="submit" class="btn btn-primary">Simpan produk</button>
                     </div>
                 </form>

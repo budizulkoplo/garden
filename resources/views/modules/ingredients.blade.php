@@ -10,7 +10,7 @@
                     <div><h5>Bahan Baku</h5><small class="text-muted">Kelola persediaan bahan dan biaya per satuan dasar untuk perhitungan HPP.</small></div>
                     <div class="inventory-actions">
                         <a href="{{ route('inventory.movements') }}" class="btn btn-default btn-sm"><i class="fa fa-exchange"></i> Mutasi stok</a>
-                        <button class="btn btn-primary btn-sm" type="button" data-toggle="modal" data-target="#ingredientModal" data-mode="create"><i class="fa fa-plus"></i> Bahan baru</button>
+                        <button class="btn btn-primary btn-sm" type="button" data-open-form="ingredientFormPanel" data-mode="create"><i class="fa fa-plus"></i> Bahan baru</button>
                     </div>
                 </div>
                 <div class="ibox-content table-responsive">
@@ -26,7 +26,7 @@
                                 <td>Rp {{ number_format($ingredient->unit_cost, 2, ',', '.') }} / {{ $ingredient->unit }}</td>
                                 <td><span class="label label-{{ $ingredient->is_active ? 'success' : 'default' }}">{{ $ingredient->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                                 <td class="ingredient-actions">
-                                    <button class="btn btn-xs btn-default" type="button" data-toggle="modal" data-target="#ingredientModal" data-mode="edit" data-ingredient-id="{{ $ingredient->id }}">Ubah</button>
+                                    <button class="btn btn-xs btn-default" type="button" data-open-form="ingredientFormPanel" data-mode="edit" data-ingredient-id="{{ $ingredient->id }}">Ubah</button>
                                     <form method="POST" action="{{ route('ingredients.destroy', $ingredient) }}" class="js-confirm-delete">
                                         @csrf
                                         @method('DELETE')
@@ -44,12 +44,11 @@
         </div></div>
     </div>
 
-    <div class="modal fade" id="ingredientModal" tabindex="-1" role="dialog" aria-labelledby="ingredientModalTitle">
-        <div class="modal-dialog" role="document"><div class="modal-content">
+    <section id="ingredientFormPanel" class="inventory-form-panel" hidden aria-labelledby="ingredientModalTitle">
             <form id="ingredientForm" method="POST" action="{{ route('ingredients.store') }}" data-create-action="{{ route('ingredients.store') }}" data-update-base="{{ url('/bahan-baku') }}">
                 @csrf
-                <div class="modal-header"><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button><h4 class="modal-title" id="ingredientModalTitle">Bahan baku baru</h4></div>
-                <div class="modal-body">
+                <div class="inventory-form-heading"><div><h4 id="ingredientModalTitle">Bahan baku baru</h4><p class="text-muted">Atur satuan, stok, dan biaya untuk perhitungan HPP.</p></div><button type="button" class="btn btn-default btn-sm" data-close-form="ingredientFormPanel">Tutup</button></div>
+                <div>
                     <div class="form-group"><label for="ingredientName">Nama bahan</label><input id="ingredientName" name="name" class="form-control" maxlength="255" required></div>
                     <div class="form-group"><label for="ingredientUnit">Satuan dasar</label><input id="ingredientUnit" name="unit" class="form-control" placeholder="gram, pcs, ml" maxlength="20" required></div>
                     <div class="row">
@@ -63,22 +62,28 @@
                     <div class="form-group"><label for="ingredientStatus">Status</label><select id="ingredientStatus" name="is_active" class="form-control"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                     <small class="text-muted">Misal harga Rp 8.000 untuk 1.000 gram menghasilkan biaya Rp 8 per gram. Stok sesudah dibuat dikelola melalui belanja, mutasi, dan stok opname.</small>
                 </div>
-                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button type="submit" class="btn btn-primary">Simpan bahan</button></div>
+                <div class="inventory-form-footer"><button type="button" class="btn btn-default" data-close-form="ingredientFormPanel">Batal</button><button type="submit" class="btn btn-primary">Simpan bahan</button></div>
             </form>
-        </div></div>
-    </div>
+    </section>
 @endsection
 
 @section('scripts')
     @parent
     <style>
         .inventory-list-heading,.inventory-actions,.ingredient-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-        .inventory-list-heading h5 { margin-bottom:4px; }
+        .inventory-list-heading h5 { display:block; margin-bottom:4px; }
         .inventory-actions { flex-wrap:wrap; }
+        .inventory-list-heading > div > small { display:block; }
+        .inventory-form-panel { padding:18px; margin:0 0 20px; border:1px solid #dfece5; border-radius:10px; background:#fff; box-shadow:0 4px 18px rgba(6,78,59,.045); }
+        .inventory-form-heading,.inventory-form-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+        .inventory-form-heading { margin-bottom:16px; }
+        .inventory-form-heading h4 { margin:0 0 5px; color:#065f46; }
+        .inventory-form-heading p { margin:0; }
+        .inventory-form-footer { justify-content:flex-end; padding-top:14px; border-top:1px solid #e8f0ec; }
         .ingredient-subtitle { display:block; margin-top:4px; color:#71827a; }
         .ingredient-actions { justify-content:flex-start; }
         .ingredient-actions form { margin:0; }
-        @media (max-width:600px) { .inventory-list-heading { align-items:flex-start; flex-direction:column; } }
+        @media (max-width:600px) { .inventory-list-heading,.inventory-form-heading { align-items:flex-start; flex-direction:column; } .inventory-form-panel { padding:12px; } }
     </style>
     <script>
         (function () {
@@ -107,7 +112,7 @@
                 document.getElementById('ingredientStatus').value = '1';
             }
 
-            document.querySelectorAll('[data-target="#ingredientModal"]').forEach((button) => {
+            document.querySelectorAll('[data-open-form="ingredientFormPanel"]').forEach((button) => {
                 button.addEventListener('click', function () {
                     resetForm();
                     if (button.dataset.mode !== 'edit') return;
