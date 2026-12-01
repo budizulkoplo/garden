@@ -3,6 +3,6 @@
         Garden System
     </div>
     <div>
-        <strong>Copyright</strong> Partner in Code Project &copy; 2026
+        <strong>Jungle Ecosystem &amp; Daisy Group</strong>
     </div>
 </div>

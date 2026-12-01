@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="{{ asset('garden-ico.png') }}">
     <title>Masuk | Garden System</title>
     <link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet">
     <style>
@@ -27,16 +28,15 @@
             background: #fff;
             box-shadow: 0 25px 70px rgba(0, 30, 22, .25);
         }
+        .brand-mark { margin-right: auto; margin-left: auto; }
         .brand-mark {
             display: grid;
             place-items: center;
-            width: 54px;
-            height: 54px;
+            width: 68px;
+            height: 68px;
             margin-bottom: 22px;
             border-radius: 16px;
-            color: #fff;
-            background: linear-gradient(145deg, #047857, #10b981);
-            font-size: 24px;
+            object-fit: contain;
         }
         h1 { margin: 0 0 8px; font-size: 25px; font-weight: 800; color: #064e3b; }
         .subtitle { margin: 0 0 26px; color: #71847b; }
@@ -64,12 +64,31 @@
         .btn-login:hover, .btn-login:focus { color: #fff; background: #047857; }
         .alert { border: 0; border-radius: 10px; }
         .login-footer { margin-top: 24px; color: #87968f; text-align: center; font-size: 12px; }
+        .initial-loading {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: #fff;
+            background: linear-gradient(145deg, #022c22, #047857 62%, #10b981);
+            font-weight: 700;
+        }
+        .initial-loading img { width: 120px; height: 120px; object-fit: contain; }
+        body.is-loaded .initial-loading { display: none; }
         @media (max-width: 480px) { .login-card { padding: 28px 22px; } }
     </style>
 </head>
 <body>
+    <div class="initial-loading" role="status" aria-live="polite">
+        <img src="{{ asset('garden-anim.gif') }}" alt="">
+        <span>Memuat Garden System...</span>
+    </div>
     <main class="login-card">
-        <div class="brand-mark"><i class="fa fa-leaf" aria-hidden="true"></i></div>
+        <img class="brand-mark" src="{{ asset('garden-ico.png') }}" alt="Garden System">
         <h1>Garden System</h1>
         <p class="subtitle">Masuk untuk mengelola unit toko Anda.</p>
 
@@ -97,7 +116,17 @@
             <button type="submit" class="btn btn-login">Masuk <i class="fa fa-arrow-right"></i></button>
         </form>
 
-        <div class="login-footer">Akses unit toko mengikuti akun yang diberikan admin sistem.</div>
+        <div class="login-footer">Jungle Ecosystem &amp; Daisy Group</div>
     </main>
+    <script>
+        const gardenLoadingStartedAt = performance.now();
+        window.addEventListener('load', function () {
+            const gifCycleDuration = 3000;
+            const remainingLoadingTime = Math.max(0, gifCycleDuration - (performance.now() - gardenLoadingStartedAt));
+            window.setTimeout(function () {
+                document.body.classList.add('is-loaded');
+            }, remainingLoadingTime);
+        });
+    </script>
 </body>
 </html>

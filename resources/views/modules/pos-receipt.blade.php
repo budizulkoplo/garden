@@ -48,6 +48,7 @@
             <tr>
                 <td>
                     {{ $item->product_name }}<br>
+                    @if ($item->item_description)<small style="white-space:pre-line">{{ $item->item_description }}</small><br>@endif
                     <small>{{ $item->item_type === 'ingredient' ? 'Bahan baku' : ($item->item_type === 'custom' ? 'Order custom' : 'Produk') }} · {{ $item->sku }}</small>
                 </td>
                 <td class="text-right">{{ number_format((float) $item->quantity, 3, ',', '.') }}</td>

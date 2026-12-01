@@ -17,6 +17,7 @@ class PosSaleItem extends Model
         'product_id',
         'ingredient_id',
         'product_name',
+        'item_description',
         'sku',
         'quantity',
         'unit_price',

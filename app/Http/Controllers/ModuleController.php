@@ -18,6 +18,7 @@ use App\Models\RestaurantOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -188,7 +189,9 @@ class ModuleController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'is_resto' => ['nullable', 'boolean'],
             'is_catering' => ['nullable', 'boolean'],
@@ -198,11 +201,14 @@ class ModuleController extends Controller
             'ingredients.*.quantity' => ['nullable', 'numeric', 'min:0.001'],
         ]);
 
-        DB::transaction(function () use ($validated) {
+        $imagePath = $request->file('image')?->store('menu-items', 'public');
+        DB::transaction(function () use ($validated, $imagePath) {
             $menuItem = MenuItem::query()->create([
                 'code' => 'MNU-' . str_pad((string) (MenuItem::query()->count() + 1), 4, '0', STR_PAD_LEFT),
                 'name' => $validated['name'],
+                'category' => $validated['category'] ?? null,
                 'description' => $validated['description'] ?? null,
+                'image_path' => $imagePath,
                 'selling_price' => $validated['selling_price'] ?? 0,
                 'is_resto' => (bool) ($validated['is_resto'] ?? false),
                 'is_catering' => (bool) ($validated['is_catering'] ?? false),
@@ -232,7 +238,9 @@ class ModuleController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'is_resto' => ['nullable', 'boolean'],
             'is_catering' => ['nullable', 'boolean'],
@@ -242,10 +250,14 @@ class ModuleController extends Controller
             'ingredients.*.quantity' => ['nullable', 'numeric', 'min:0.001'],
         ]);
 
-        DB::transaction(function () use ($validated, $menuItem) {
+        $oldImagePath = $menuItem->image_path;
+        $newImagePath = $request->file('image')?->store('menu-items', 'public');
+        DB::transaction(function () use ($validated, $menuItem, $newImagePath) {
             $menuItem->update([
                 'name' => $validated['name'],
+                'category' => $validated['category'] ?? null,
                 'description' => $validated['description'] ?? null,
+                'image_path' => $newImagePath ?: $menuItem->image_path,
                 'selling_price' => $validated['selling_price'] ?? 0,
                 'is_resto' => (bool) ($validated['is_resto'] ?? false),
                 'is_catering' => (bool) ($validated['is_catering'] ?? false),
@@ -269,6 +281,10 @@ class ModuleController extends Controller
                 ]);
             }
         });
+
+        if ($newImagePath && $oldImagePath) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
 
         return redirect()->route('menu-items.index')->with('success', 'Menu berhasil diperbarui.');
     }

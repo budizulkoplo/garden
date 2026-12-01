@@ -81,14 +81,19 @@ class PosPreOrderController extends Controller
                 ->whereDate('pickup_at', today())
                 ->count(),
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
-            'products' => Product::query()->with('ingredients')->where('is_active', true)->orderBy('name')->get(),
+            'products' => Product::query()->with(['ingredients', 'category'])->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->input('order_type') === 'custom') {
+            return $this->storeCustomPreOrder($request);
+        }
+
         $unitId = (int) $request->session()->get('company_unit_id');
         $validated = $request->validate([
+            'order_type' => ['required', Rule::in(['product'])],
             'pickup_at' => ['required', 'date', 'after_or_equal:now'],
             'customer_id' => [
                 'nullable',
@@ -323,6 +328,90 @@ class PosPreOrderController extends Controller
         return redirect()
             ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
             ->with('success', 'Pre-order berhasil dibuat dan stok telah dicadangkan.');
+    }
+
+    private function storeCustomPreOrder(Request $request): RedirectResponse
+    {
+        $unitId = (int) $request->session()->get('company_unit_id');
+        $validated = $request->validate([
+            'order_type' => ['required', Rule::in(['custom'])],
+            'pickup_at' => ['required', 'date', 'after_or_equal:now'],
+            'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')->where('company_unit_id', $unitId)],
+            'customer_name' => ['required_without:customer_id', 'nullable', 'string', 'max:255'],
+            'customer_phone' => ['nullable', 'string', 'max:50'],
+            'custom_title' => ['required', 'string', 'max:255'],
+            'custom_description' => ['required', 'string', 'max:5000'],
+            'custom_specifications' => ['required', 'string', 'max:5000'],
+            'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'down_payment_method' => ['nullable', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $subtotal = (float) $validated['estimated_price'];
+        $discount = (float) ($validated['discount'] ?? 0);
+        if ($discount >= $subtotal) {
+            throw ValidationException::withMessages(['discount' => 'Diskon harus lebih kecil dari estimasi harga.']);
+        }
+        $total = round($subtotal - $discount, 2);
+        $downPayment = (float) ($validated['down_payment'] ?? 0);
+        if ($downPayment >= $total && $downPayment > 0) {
+            throw ValidationException::withMessages(['down_payment' => 'DP harus lebih kecil dari total pre-order.']);
+        }
+        if ($downPayment > 0 && empty($validated['down_payment_method'])) {
+            throw ValidationException::withMessages(['down_payment_method' => 'Pilih metode pembayaran DP.']);
+        }
+
+        $pickupAt = Carbon::parse($validated['pickup_at']);
+        DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $subtotal, $discount, $total, $downPayment): void {
+            $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
+            $customer = ! empty($validated['customer_id'])
+                ? Customer::query()->findOrFail((int) $validated['customer_id'])
+                : Customer::query()->create([
+                    'name' => $validated['customer_name'],
+                    'phone' => $validated['customer_phone'] ?? null,
+                    'is_active' => true,
+                ]);
+            $sequence = PosPreOrder::query()->whereDate('pickup_at', $pickupAt->toDateString())->count() + 1;
+            $order = PosPreOrder::query()->create([
+                'company_unit_id' => $unit->id,
+                'customer_id' => $customer->id,
+                'order_number' => sprintf('PRE-%s-%s-%04d', $unit->code, $pickupAt->format('Ymd'), $sequence),
+                'order_type' => 'custom',
+                'title' => $validated['custom_title'],
+                'description' => $validated['custom_description'],
+                'specifications' => $validated['custom_specifications'],
+                'pickup_at' => $pickupAt,
+                'customer_name' => $customer->name,
+                'customer_phone' => $customer->phone ?? ($validated['customer_phone'] ?? null),
+                'status' => 'reserved',
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'total' => $total,
+                'amount_paid' => $downPayment,
+                'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => (int) $request->session()->get('user_id'),
+            ]);
+
+            if ($downPayment > 0) {
+                PosPreOrderPayment::query()->create([
+                    'company_unit_id' => $unit->id,
+                    'pos_preorder_id' => $order->id,
+                    'user_id' => (int) $request->session()->get('user_id'),
+                    'payment_type' => 'dp',
+                    'payment_method' => $validated['down_payment_method'],
+                    'amount' => $downPayment,
+                    'paid_at' => now(),
+                    'notes' => 'Uang muka pre-order custom',
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+            ->with('success', 'Pre-order custom berhasil dibuat.');
     }
 
     public function updateStatus(Request $request, PosPreOrder $preOrder): RedirectResponse

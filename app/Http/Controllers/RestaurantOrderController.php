@@ -24,10 +24,12 @@ class RestaurantOrderController extends Controller
             'tables' => DiningTable::query()->where('is_active', true)->orderBy('name')->get(),
             'menuItems' => MenuItem::query()->with('ingredients')->where('is_active', true)->where('is_resto', true)->orderBy('name')->get(),
             'orders' => RestaurantOrder::query()->with(['table', 'items'])->latest()->get(),
-            'menuItemsJson' => MenuItem::query()->with('ingredients')->where('is_active', true)->where('is_resto', true)->orderBy('name')->get()->map(function (MenuItem $item) {
+            'menuItemsJson' => MenuItem::query()->where('is_active', true)->where('is_resto', true)->orderBy('name')->get()->map(function (MenuItem $item) {
                 return [
                     'id' => $item->id,
                     'name' => $item->name,
+                    'category' => $item->category ?: $item->category_label,
+                    'image' => $item->image_path ? asset('storage/' . $item->image_path) : null,
                     'price' => (float) $item->selling_price,
                 ];
             })->values(),

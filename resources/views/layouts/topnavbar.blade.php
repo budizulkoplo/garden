@@ -1,5 +1,6 @@
 @php
     use App\Models\CompanyUnit;
+    use App\Models\PosPreOrder;
     use Illuminate\Support\Facades\Session;
 
     $activeCompanyUnit = Session::get('company_unit_id')
@@ -11,6 +12,14 @@
     $availableUnits = $topbarUser?->is_system_admin
         ? CompanyUnit::query()->where('is_active', true)->orderBy('name')->get()
         : collect();
+    $pickupAlertQuery = PosPreOrder::query()
+        ->whereNotIn('status', ['completed', 'cancelled'])
+        ->where('pickup_at', '<=', now()->addDays(3)->endOfDay());
+    $pickupAlertCount = (clone $pickupAlertQuery)->count();
+    $pickupAlerts = $pickupAlertQuery
+        ->orderBy('pickup_at')
+        ->limit(8)
+        ->get();
 @endphp
 
 <div class="row border-bottom">
@@ -20,6 +29,8 @@
             <a class="garden-system-brand" href="{{ route('dashboard') }}">
                 @if ($activeCompanyUnit?->logo_url)
                     <img src="{{ $activeCompanyUnit->logo_url }}" alt="{{ $activeCompanyUnit->name }} logo">
+                @else
+                    <img src="{{ asset('garden-ico.png') }}" alt="Garden System">
                 @endif
                 <span class="garden-system-brand-copy">
                     @if ($activeCompanyUnit)
@@ -48,6 +59,47 @@
             @elseif ($activeCompanyUnit)
                 <li><span class="active-unit-label">{{ $activeCompanyUnit->name }}</span></li>
             @endif
+            <li class="dropdown pickup-alert-dropdown">
+                <a href="#" class="dropdown-toggle pickup-alert-trigger" data-toggle="dropdown" aria-label="Notifikasi jadwal pengambilan" aria-expanded="false">
+                    <i class="fa fa-bell" aria-hidden="true"></i>
+                    <span class="pickup-alert-label">Pengambilan</span>
+                    @if ($pickupAlertCount > 0)
+                        <span class="pickup-alert-count">{{ $pickupAlertCount > 8 ? '8+' : $pickupAlertCount }}</span>
+                    @endif
+                </a>
+                <ul class="dropdown-menu dropdown-menu-right pickup-alert-menu">
+                    <li class="pickup-alert-menu-title">Pengambilan mendekat</li>
+                    @forelse ($pickupAlerts as $pickupOrder)
+                        @php
+                            $pickupDay = $pickupOrder->pickup_at->copy()->startOfDay();
+                            $isOverdue = $pickupDay->lt(today());
+                            $daysUntilPickup = $isOverdue ? null : (int) today()->diffInDays($pickupDay);
+                            $isUrgent = $isOverdue || $daysUntilPickup <= 1;
+                        @endphp
+                        <li>
+                            <a class="pickup-alert-item {{ $isUrgent ? 'is-urgent' : 'is-warning' }}" href="{{ route('preorders.index', ['month' => $pickupOrder->pickup_at->month, 'year' => $pickupOrder->pickup_at->year]) }}">
+                                <span class="pickup-alert-icon"><i class="fa fa-calendar"></i></span>
+                                <span class="pickup-alert-copy">
+                                    <strong>{{ $pickupOrder->order_type === 'custom' ? $pickupOrder->title : $pickupOrder->customer_name }}</strong>
+                                    <small>{{ $pickupOrder->order_number }} · {{ $pickupOrder->pickup_at->format('d/m H:i') }}</small>
+                                </span>
+                                <span class="pickup-alert-badge">
+                                    @if ($isOverdue)
+                                        Terlambat
+                                    @elseif ($daysUntilPickup === 0)
+                                        Hari ini
+                                    @else
+                                        H-{{ $daysUntilPickup }}
+                                    @endif
+                                </span>
+                            </a>
+                        </li>
+                    @empty
+                        <li class="pickup-alert-empty"><i class="fa fa-check-circle"></i> Tidak ada pengambilan dalam 3 hari.</li>
+                    @endforelse
+                    <li class="pickup-alert-footer"><a href="{{ route('preorders.index') }}">Lihat kalender pre-order <i class="fa fa-arrow-right"></i></a></li>
+                </ul>
+            </li>
             <li>
                 <a href="{{ route('logout') }}">
                     <i class="fa fa-sign-out"></i> Log out
@@ -104,6 +156,24 @@
         object-fit: contain;
     }
 
+    .pickup-alert-trigger { display:flex !important; align-items:center; gap:7px; }
+    .pickup-alert-count { display:inline-flex; min-width:19px; height:19px; align-items:center; justify-content:center; padding:0 5px; border-radius:99px; background:#dc2626; color:#fff; font-size:11px; font-weight:700; }
+    .pickup-alert-menu { width:min(380px,calc(100vw - 24px)); max-height:calc(100vh - 90px); overflow-y:auto; padding:0; border:1px solid #e2ebe6; border-radius:10px; box-shadow:0 12px 30px rgba(0,0,0,.16); }
+    .pickup-alert-menu-title { padding:13px 15px; border-bottom:1px solid #e8f0ec; color:#263a33; font-weight:700; }
+    .pickup-alert-menu > li > .pickup-alert-item { display:flex; align-items:center; gap:10px; padding:11px 13px; border-bottom:1px solid #f0f4f2; color:#34443d; white-space:normal; }
+    .pickup-alert-menu > li > .pickup-alert-item:hover { background:#f8fbf9; }
+    .pickup-alert-item.is-warning .pickup-alert-icon,.pickup-alert-item.is-warning .pickup-alert-badge { color:#a16207; background:#fef3c7; }
+    .pickup-alert-item.is-urgent .pickup-alert-icon,.pickup-alert-item.is-urgent .pickup-alert-badge { color:#b91c1c; background:#fee2e2; }
+    .pickup-alert-icon { display:grid; flex:0 0 34px; width:34px; height:34px; place-items:center; border-radius:9px; }
+    .pickup-alert-copy { display:flex; min-width:0; flex:1; flex-direction:column; gap:3px; }
+    .pickup-alert-copy strong,.pickup-alert-copy small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pickup-alert-copy small { color:#71827a; font-size:11px; }
+    .pickup-alert-badge { flex:0 0 auto; padding:5px 7px; border-radius:99px; font-size:10px; font-weight:700; }
+    .pickup-alert-empty { padding:18px 14px; color:#71827a; text-align:center; }
+    .pickup-alert-empty i { margin-right:5px; color:#059669; }
+    .pickup-alert-footer { padding:10px 14px; border-top:1px solid #e8f0ec; text-align:center; }
+    .pickup-alert-footer a { color:#087f5b; font-weight:600; }
+
     @media (max-width: 480px) {
         .garden-system-brand {
             gap: 5px;
@@ -123,5 +193,8 @@
             max-width: 145px;
             font-size: 14px;
         }
+
+        .pickup-alert-label { display:none; }
+        .pickup-alert-menu { right:0; left:auto; }
     }
 </style>

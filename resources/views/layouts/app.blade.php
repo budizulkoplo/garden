@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="{{ asset('garden-ico.png') }}">
     <title>Garden System - @yield('title')</title>
 
 
@@ -16,6 +17,11 @@
 
 </head>
 <body>
+
+  <div id="gardenLoading" class="garden-loading" role="status" aria-live="polite" aria-hidden="true">
+      <img src="{{ asset('garden-anim.gif') }}" alt="">
+      <span>Memuat data...</span>
+  </div>
 
   <!-- Wrapper-->
     <div id="wrapper">
@@ -48,6 +54,30 @@
 <script src="{{ asset('js/plugins/toastr/toastr.min.js') }}"></script>
 <script src="{{ asset('js/plugins/sweetalert/sweetalert.min.js') }}"></script>
 <script>
+    (function () {
+        const loading = document.getElementById('gardenLoading');
+        if (!loading) return;
+        const showLoading = () => {
+            loading.classList.add('is-visible');
+            loading.setAttribute('aria-hidden', 'false');
+        };
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            if (form instanceof HTMLFormElement && form.method.toLowerCase() !== 'dialog') showLoading();
+        });
+        document.addEventListener('click', function (event) {
+            const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
+            if (!target || target.target === '_blank' || target.hasAttribute('download') || target.getAttribute('href').startsWith('#')) return;
+            const url = new URL(target.href, window.location.href);
+            if (url.origin === window.location.origin && url.pathname === window.location.pathname && url.search === window.location.search) return;
+            showLoading();
+        });
+        window.addEventListener('pageshow', function () {
+            loading.classList.remove('is-visible');
+            loading.setAttribute('aria-hidden', 'true');
+        });
+    }());
+
     if (window.toastr) {
         window.toastr.options = {
             closeButton: true,
@@ -298,6 +328,12 @@
         });
     }());
 </script>
+
+<style>
+    .garden-loading { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: rgba(255,255,255,.88); color: #087f5b; font-weight: 600; }
+    .garden-loading.is-visible { display: flex; }
+    .garden-loading img { width: 112px; height: 112px; object-fit: contain; }
+</style>
 
 @section('scripts')
 @show

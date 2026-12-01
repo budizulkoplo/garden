@@ -29,6 +29,7 @@
                                 <tr>
                                     <td>{{ $product->sku }}</td>
                                     <td>
+                                        @if ($product->image_path)<img src="{{ asset('storage/' . $product->image_path) }}" alt="" class="product-thumb">@endif
                                         <strong>{{ $product->name }}</strong>
                                         @if ($product->has_recipe)
                                             <small class="product-recipe-summary">
@@ -84,7 +85,7 @@
 
     <div id="productFormPanel" class="simple-modal-overlay" aria-hidden="true">
         <div class="simple-modal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
-                <form id="productForm" method="POST" action="{{ route('products.store') }}" data-create-action="{{ route('products.store') }}" data-update-base="{{ url('/produk') }}">
+                <form id="productForm" method="POST" enctype="multipart/form-data" action="{{ route('products.store') }}" data-create-action="{{ route('products.store') }}" data-update-base="{{ url('/produk') }}">
                     @csrf
                     <div class="simple-modal-head">
                         <div><h4 id="productModalTitle">Produk baru</h4><p class="text-muted">Isi informasi produk dan stok unit aktif.</p></div>
@@ -155,6 +156,11 @@
                                 <label for="productDescription">Deskripsi</label>
                                 <textarea id="productDescription" name="description" class="form-control" rows="2"></textarea>
                             </div>
+                            <div class="col-md-12 form-group">
+                                <label for="productImage">Foto produk</label>
+                                <input id="productImage" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="form-control">
+                                <small class="text-muted">JPG, PNG, atau WebP; maksimal 4 MB.</small>
+                            </div>
                         </div>
                     </div>
                     <div class="simple-modal-footer">
@@ -175,6 +181,7 @@
         .product-list-heading > div > small { display:block; }
         .product-list-actions { flex-wrap:wrap; }
         .product-recipe-summary { display:block; margin-top:4px; color:#71827a; white-space:normal; }
+        .product-thumb { width:42px; height:42px; margin-right:8px; border-radius:7px; object-fit:cover; vertical-align:middle; }
         .product-actions { display:flex; align-items:center; gap:5px; }
         .product-actions form { margin:0; }
         .recipe-editor-heading { padding:10px 0; border-top:1px solid #e8f0ec; }

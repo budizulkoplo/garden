@@ -238,6 +238,7 @@
             </div>
             <form method="POST" action="{{ route('preorders.store') }}" id="preorderForm">
                 @csrf
+                <input type="hidden" name="order_type" id="preorderType" value="product">
                 <div class="preorder-modal-body">
                     <div class="row">
                         <div class="col-md-6 form-group">
@@ -263,16 +264,41 @@
                         </div>
                     </div>
 
+                    <div class="preorder-type-switch" role="tablist" aria-label="Jenis pre-order">
+                        <button type="button" class="is-active" data-preorder-type="product" role="tab" aria-selected="true"><i class="fa fa-cubes"></i> Produk</button>
+                        <button type="button" data-preorder-type="custom" role="tab" aria-selected="false"><i class="fa fa-pencil-square-o"></i> Custom</button>
+                    </div>
+                    <div id="preorderProductMode">
                     <div class="preorder-products-head">
                         <div>
                             <h4>Produk pesanan</h4>
-                            <small class="text-muted">Stok produk yang dilacak akan dicadangkan sekarang.</small>
+                            <small class="text-muted">Ketuk produk untuk menambahkannya. Ketuk lagi untuk menambah jumlah.</small>
                         </div>
-                        <button type="button" class="btn btn-default btn-sm" id="addPreOrderItem">
-                            <i class="fa fa-plus"></i> Tambah produk
-                        </button>
                     </div>
+                    <input type="search" id="preorderProductSearch" class="form-control preorder-product-search" placeholder="Cari nama produk..." aria-label="Cari produk pre-order">
+                    <div id="preorderCategoryTabs" class="preorder-category-tabs" role="tablist" aria-label="Kategori produk"></div>
+                    <div id="preorderProductPicker" class="preorder-product-picker"></div>
+                    <div class="preorder-selected-heading"><strong>Produk dipilih</strong><span id="preorderSelectedCount">0 item</span></div>
                     <div id="preorderItems"></div>
+                    </div>
+                    <div id="preorderCustomMode" hidden>
+                        <div class="form-group">
+                            <label for="preorderCustomTitle">Nama pesanan custom</label>
+                            <input type="text" name="custom_title" id="preorderCustomTitle" class="form-control" maxlength="255" disabled>
+                        </div>
+                        <div class="form-group">
+                            <label for="preorderEstimatedPrice">Estimasi harga (Rp)</label>
+                            <input type="number" name="estimated_price" id="preorderEstimatedPrice" class="form-control" min="0.01" step="0.01" disabled>
+                        </div>
+                        <div class="form-group">
+                            <label for="preorderCustomDescription">Deskripsi</label>
+                            <textarea name="custom_description" id="preorderCustomDescription" class="form-control" rows="2" maxlength="5000" disabled></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="preorderCustomSpecifications">Spesifikasi pesanan</label>
+                            <textarea name="custom_specifications" id="preorderCustomSpecifications" class="form-control" rows="2" maxlength="5000" disabled></textarea>
+                        </div>
+                    </div>
                     <div class="form-group">
                         <label for="preorderDiscount">Diskon (Rp)</label>
                         <input type="number" name="discount" id="preorderDiscount" class="form-control" min="0" step="0.01" value="0">
@@ -367,12 +393,32 @@
         .preorder-modal-footer { justify-content:flex-end; border-top:1px solid #e8f0ec; }
         .preorder-products-head { margin:8px 0 12px; }
         .preorder-products-head h4 { margin:0 0 4px; }
-        .preorder-item-row { display:grid; grid-template-columns:minmax(0,1fr) 120px 38px; gap:9px; align-items:end; margin-bottom:10px; padding:10px; background:#f7faf8; border:1px solid #e5eee9; border-radius:8px; }
+        .preorder-type-switch { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+        .preorder-type-switch button { min-height:44px; border:1px solid #dce9e2; border-radius:9px; background:#fff; color:#43584d; font-weight:600; }
+        .preorder-type-switch button.is-active { border-color:#07845f; background:#eaf8f1; color:#087f5b; box-shadow:inset 0 0 0 1px #07845f; }
+        .preorder-item-row { display:grid; grid-template-columns:minmax(0,1fr) 110px 38px; gap:9px; align-items:center; margin-bottom:8px; padding:9px; background:#f7faf8; border:1px solid #e5eee9; border-radius:8px; }
         .preorder-item-row .form-group { margin:0; }
+        .preorder-item-summary { min-width:0; }
+        .preorder-item-summary strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .preorder-item-summary small { color:#74857d; }
+        .preorder-product-search { margin-bottom:8px; }
+        .preorder-category-tabs { display:flex; gap:6px; margin-bottom:10px; overflow-x:auto; padding:2px 1px 8px; white-space:nowrap; -webkit-overflow-scrolling:touch; }
+        .preorder-category-tabs button { flex:0 0 auto; min-height:38px; padding:8px 13px; border:1px solid #dce9e2; border-radius:999px; background:#fff; color:#43584d; }
+        .preorder-category-tabs button.is-active { border-color:#07845f; background:#07845f; color:#fff; }
+        .preorder-product-picker { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:9px; max-height:270px; overflow:auto; padding:1px 2px 8px; }
+        .preorder-product-card { position:relative; display:flex; min-width:0; flex-direction:column; gap:5px; padding:8px; border:1px solid #e1ebe5; border-radius:10px; background:#fff; color:#34443d; text-align:left; }
+        .preorder-product-card:hover:not(:disabled),.preorder-product-card.is-selected { border-color:#07845f; box-shadow:0 0 0 1px #07845f; }
+        .preorder-product-card:disabled { opacity:.5; cursor:not-allowed; }
+        .preorder-product-card img,.preorder-product-placeholder { width:100%; height:76px; border-radius:7px; object-fit:cover; }
+        .preorder-product-placeholder { display:grid; place-items:center; background:#eff8f3; color:#5aa888; font-size:24px; }
+        .preorder-product-card strong { color:#087f5b; }
+        .preorder-product-card small { color:#71827a; }
+        .preorder-product-badge { position:absolute; top:12px; right:12px; display:grid; min-width:23px; height:23px; place-items:center; padding:0 5px; border-radius:99px; background:#07845f; color:#fff; font-weight:700; }
+        .preorder-selected-heading { display:flex; justify-content:space-between; gap:8px; margin:8px 0; }
         .preorder-total { padding:14px 0; margin:4px 0 16px; border-top:1px solid #e8f0ec; font-size:15px; }
         .preorder-total strong { color:#047857; font-size:20px; }
         @media (max-width:991px) { .preorder-day { min-height:105px; padding:6px; } .preorder-day-event { font-size:9px; } }
-        @media (max-width:600px) { .preorder-banner,.preorder-calendar-title { align-items:flex-start; flex-direction:column; } .preorder-calendar { gap:3px; } .preorder-weekday { font-size:10px; } .preorder-day { min-height:78px; padding:4px; } .preorder-day-events { gap:2px; margin-top:4px; } .preorder-day-event { padding:2px; font-size:8px; } .preorder-day-count { min-width:17px; height:17px; font-size:9px; } .preorder-item-row { grid-template-columns:1fr 85px 32px; gap:5px; padding:6px; } }
+        @media (max-width:600px) { .preorder-banner,.preorder-calendar-title { align-items:flex-start; flex-direction:column; } .preorder-calendar { gap:3px; } .preorder-weekday { font-size:10px; } .preorder-day { min-height:78px; padding:4px; } .preorder-day-events { gap:2px; margin-top:4px; } .preorder-day-event { padding:2px; font-size:8px; } .preorder-day-count { min-width:17px; height:17px; font-size:9px; } .preorder-item-row { grid-template-columns:minmax(0,1fr) 82px 34px; gap:6px; padding:7px; } .preorder-product-picker { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; max-height:230px; } .preorder-product-card { padding:7px; } .preorder-product-card img,.preorder-product-placeholder { height:68px; } }
     </style>
     <script>
         (function () {
@@ -380,6 +426,8 @@
             const products = {{ \Illuminate\Support\Js::from($products->map(fn ($product) => [
                 'id' => $product->id,
                 'name' => $product->name,
+                'category' => $product->category?->name ?? 'Lainnya',
+                'image' => $product->image_path ? asset('storage/' . $product->image_path) : null,
                 'sku' => $product->sku,
                 'price' => (float) $product->selling_price,
                 'unit' => $product->unit,
@@ -391,6 +439,7 @@
             const calendar = document.getElementById('preorderCalendar');
             const modal = document.getElementById('preorderModal');
             const form = document.getElementById('preorderForm');
+            const preorderTypeInput = document.getElementById('preorderType');
             const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
             const statusLabels = {
                 reserved: 'Menunggu konfirmasi',
@@ -400,7 +449,8 @@
                 cancelled: 'Dibatalkan'
             };
             const formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
-            let itemRowIndex = 0;
+            const selectedProducts = new Map();
+            let activeProductCategory = 'Semua';
 
             function formatMoney(value) {
                 return 'Rp ' + formatter.format(value || 0);
@@ -481,11 +531,15 @@
 
             function recalculateTotal() {
                 let subtotal = 0;
-                document.querySelectorAll('.preorder-item-row').forEach((row) => {
-                    const product = products.find((item) => item.id === Number(row.querySelector('.preorder-product').value));
-                    const quantity = Number(row.querySelector('.preorder-quantity').value || 0);
-                    subtotal += (product?.price || 0) * quantity;
-                });
+                if (preorderTypeInput.value === 'custom') {
+                    subtotal = Number(document.getElementById('preorderEstimatedPrice').value || 0);
+                } else {
+                    document.querySelectorAll('.preorder-item-row').forEach((row) => {
+                        const product = products.find((item) => item.id === Number(row.querySelector('.preorder-product').value));
+                        const quantity = Number(row.querySelector('.preorder-quantity').value || 0);
+                        subtotal += (product?.price || 0) * quantity;
+                    });
+                }
                 const discount = Math.min(Number(document.getElementById('preorderDiscount').value || 0), subtotal);
                 const total = Math.max(subtotal - discount, 0);
                 const downPaymentInput = document.getElementById('preorderDownPayment');
@@ -502,64 +556,75 @@
                 paymentMethod.required = hasDownPayment;
             }
 
-            function addItemRow() {
-                const row = document.createElement('div');
-                row.className = 'preorder-item-row';
+            function escapeHtml(value) {
+                return String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+            }
 
-                const productGroup = document.createElement('div');
-                productGroup.className = 'form-group';
-                const productLabel = document.createElement('label');
-                productLabel.textContent = 'Produk';
-                const select = document.createElement('select');
-                select.className = 'form-control preorder-product';
-                select.name = `items[${itemRowIndex}][product_id]`;
-                select.required = true;
-                const placeholder = document.createElement('option');
-                placeholder.value = '';
-                placeholder.textContent = 'Pilih produk';
-                select.appendChild(placeholder);
-                products.forEach((product) => {
-                    const option = document.createElement('option');
-                    option.value = String(product.id);
-                    option.textContent = `${product.name} · ${formatMoney(product.price)}${product.track_stock ? ` · stok ${product.stock} ${product.unit}` : ''}`;
-                    option.disabled = product.track_stock && product.stock <= 0;
-                    select.appendChild(option);
+            function renderProductCategories() {
+                const categories = ['Semua', ...new Set(products.map((product) => product.category || 'Lainnya'))];
+                const tabs = document.getElementById('preorderCategoryTabs');
+                if (!categories.includes(activeProductCategory)) activeProductCategory = 'Semua';
+                tabs.innerHTML = categories.map((category) => `
+                    <button type="button" class="${category === activeProductCategory ? 'is-active' : ''}" data-product-category="${escapeHtml(category)}" role="tab" aria-selected="${category === activeProductCategory ? 'true' : 'false'}">${escapeHtml(category)}</button>
+                `).join('');
+            }
+
+            function renderProductPicker() {
+                const search = document.getElementById('preorderProductSearch').value.trim().toLocaleLowerCase('id');
+                const holder = document.getElementById('preorderProductPicker');
+                const visibleProducts = products.filter((product) => {
+                    const inCategory = activeProductCategory === 'Semua' || (product.category || 'Lainnya') === activeProductCategory;
+                    return inCategory && product.name.toLocaleLowerCase('id').includes(search);
                 });
-                select.addEventListener('change', recalculateTotal);
-                productGroup.append(productLabel, select);
+                holder.innerHTML = visibleProducts.map((product) => {
+                    const quantity = selectedProducts.get(product.id) || 0;
+                    const outOfStock = product.track_stock && product.stock <= 0;
+                    return `
+                        <button type="button" class="preorder-product-card ${quantity ? 'is-selected' : ''}" data-preorder-product="${product.id}" ${outOfStock ? 'disabled' : ''} aria-pressed="${quantity > 0}">
+                            ${product.image ? `<img src="${escapeHtml(product.image)}" alt="">` : '<span class="preorder-product-placeholder"><i class="fa fa-leaf"></i></span>'}
+                            ${quantity ? `<span class="preorder-product-badge">${quantity}</span>` : ''}
+                            <strong>${escapeHtml(product.name)}</strong>
+                            <small>${formatMoney(product.price)}${product.track_stock ? ` · stok ${product.stock} ${escapeHtml(product.unit)}` : ` / ${escapeHtml(product.unit)}`}</small>
+                        </button>
+                    `;
+                }).join('') || '<p class="text-muted">Produk tidak ditemukan.</p>';
+            }
 
-                const quantityGroup = document.createElement('div');
-                quantityGroup.className = 'form-group';
-                const quantityLabel = document.createElement('label');
-                quantityLabel.textContent = 'Jumlah';
-                const quantity = document.createElement('input');
-                quantity.type = 'number';
-                quantity.className = 'form-control preorder-quantity';
-                quantity.name = `items[${itemRowIndex}][quantity]`;
-                quantity.min = '0.001';
-                quantity.step = '0.001';
-                quantity.value = '1';
-                quantity.required = true;
-                quantity.addEventListener('input', recalculateTotal);
-                quantityGroup.append(quantityLabel, quantity);
+            function renderSelectedProducts() {
+                const holder = document.getElementById('preorderItems');
+                const selected = [...selectedProducts.entries()];
+                document.getElementById('preorderSelectedCount').textContent = `${selected.length} produk`;
+                holder.innerHTML = selected.map(([productId, quantity], index) => {
+                    const product = products.find((item) => item.id === productId);
+                    if (!product) return '';
+                    return `
+                        <div class="preorder-item-row" data-selected-product="${product.id}">
+                            <input type="hidden" class="preorder-product" name="items[${index}][product_id]" value="${product.id}">
+                            <div class="preorder-item-summary"><strong>${escapeHtml(product.name)}</strong><small>${formatMoney(product.price)} / ${escapeHtml(product.unit)}</small></div>
+                            <input type="number" class="form-control preorder-quantity" name="items[${index}][quantity]" min="0.001" ${product.track_stock ? `max="${product.stock}"` : ''} step="0.001" value="${quantity}" aria-label="Jumlah ${escapeHtml(product.name)}">
+                            <button type="button" class="btn btn-default btn-sm" data-remove-product="${product.id}" aria-label="Hapus ${escapeHtml(product.name)}">&times;</button>
+                        </div>
+                    `;
+                }).join('') || '<p class="text-muted">Belum ada produk dipilih.</p>';
+                recalculateTotal();
+            }
 
-                const remove = document.createElement('button');
-                remove.type = 'button';
-                remove.className = 'btn btn-default btn-sm';
-                remove.setAttribute('aria-label', 'Hapus produk');
-                remove.textContent = '×';
-                remove.addEventListener('click', () => {
-                    row.remove();
-                    recalculateTotal();
-                });
-
-                row.append(productGroup, quantityGroup, remove);
-                document.getElementById('preorderItems').appendChild(row);
-                itemRowIndex += 1;
+            function addItemRow(productId) {
+                const product = products.find((item) => item.id === Number(productId));
+                if (!product) return;
+                const nextQuantity = (selectedProducts.get(product.id) || 0) + 1;
+                if (product.track_stock && nextQuantity > product.stock) {
+                    if (window.toastr) window.toastr.error(`Stok ${product.name} tidak mencukupi.`);
+                    return;
+                }
+                selectedProducts.set(product.id, nextQuantity);
+                renderProductPicker();
+                renderSelectedProducts();
             }
 
             function openModal(date) {
                 form.reset();
+                setPreorderType('product');
                 const now = new Date();
                 const defaultPickup = new Date(`${date}T12:00:00`);
                 if (defaultPickup <= now) defaultPickup.setTime(now.getTime() + 60 * 60 * 1000);
@@ -574,12 +639,42 @@
                 ].join(':');
                 document.getElementById('pickupAt').value = `${localDate}T${localTime}`;
                 document.getElementById('preorderItems').replaceChildren();
-                itemRowIndex = 0;
-                addItemRow();
+                selectedProducts.clear();
+                activeProductCategory = 'Semua';
+                document.getElementById('preorderProductSearch').value = '';
+                renderProductCategories();
+                renderProductPicker();
+                renderSelectedProducts();
                 recalculateTotal();
                 modal.classList.add('is-open');
                 modal.setAttribute('aria-hidden', 'false');
                 document.getElementById('customerName').focus();
+            }
+
+            function setPreorderType(type) {
+                preorderTypeInput.value = type;
+                const isCustom = type === 'custom';
+                document.getElementById('preorderProductMode').hidden = isCustom;
+                document.getElementById('preorderCustomMode').hidden = !isCustom;
+                ['preorderCustomTitle', 'preorderEstimatedPrice', 'preorderCustomDescription', 'preorderCustomSpecifications'].forEach((id) => {
+                    const input = document.getElementById(id);
+                    input.disabled = !isCustom;
+                    input.required = isCustom && ['preorderCustomTitle', 'preorderEstimatedPrice', 'preorderCustomDescription', 'preorderCustomSpecifications'].includes(id);
+                });
+                if (isCustom) {
+                    selectedProducts.clear();
+                    renderProductPicker();
+                    renderSelectedProducts();
+                }
+                document.querySelectorAll('[data-preorder-type]').forEach((button) => {
+                    const active = button.dataset.preorderType === type;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                document.querySelector('#preorderForm button[type="submit"]').textContent = isCustom
+                    ? 'Simpan Pre-order Custom'
+                    : 'Simpan & Cadangkan Stok';
+                recalculateTotal();
             }
 
             function closeModal() {
@@ -596,9 +691,39 @@
                 ].join('-');
                 openModal(today);
             });
-            document.getElementById('addPreOrderItem').addEventListener('click', addItemRow);
+            document.querySelectorAll('[data-preorder-type]').forEach((button) => {
+                button.addEventListener('click', () => setPreorderType(button.dataset.preorderType));
+            });
+            document.getElementById('preorderCategoryTabs').addEventListener('click', (event) => {
+                const button = event.target.closest('[data-product-category]');
+                if (!button) return;
+                activeProductCategory = button.dataset.productCategory;
+                renderProductCategories();
+                renderProductPicker();
+            });
+            document.getElementById('preorderProductSearch').addEventListener('input', renderProductPicker);
+            document.getElementById('preorderProductPicker').addEventListener('click', (event) => {
+                const card = event.target.closest('[data-preorder-product]');
+                if (card && !card.disabled) addItemRow(Number(card.dataset.preorderProduct));
+            });
+            document.getElementById('preorderItems').addEventListener('click', (event) => {
+                const remove = event.target.closest('[data-remove-product]');
+                if (!remove) return;
+                selectedProducts.delete(Number(remove.dataset.removeProduct));
+                renderProductPicker();
+                renderSelectedProducts();
+            });
+            document.getElementById('preorderItems').addEventListener('input', (event) => {
+                if (!event.target.matches('.preorder-quantity')) return;
+                const row = event.target.closest('[data-selected-product]');
+                if (!row) return;
+                selectedProducts.set(Number(row.dataset.selectedProduct), Number(event.target.value || 0));
+                recalculateTotal();
+                renderProductPicker();
+            });
             document.getElementById('preorderDiscount').addEventListener('input', recalculateTotal);
             document.getElementById('preorderDownPayment').addEventListener('input', recalculateTotal);
+            document.getElementById('preorderEstimatedPrice').addEventListener('input', recalculateTotal);
             document.getElementById('closePreOrder').addEventListener('click', closeModal);
             document.getElementById('cancelPreOrder').addEventListener('click', closeModal);
             modal.addEventListener('click', (event) => {
@@ -613,6 +738,8 @@
                 document.getElementById('customerPhone').value = option.dataset.phone || '';
             });
 
+            renderProductCategories();
+            renderProductPicker();
             createCalendar();
         }());
     </script>

@@ -11,6 +11,7 @@ use App\Models\ProductCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +42,7 @@ class ProductController extends Controller
             'sku' => $skuRules,
             'category_name' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'unit' => ['required', 'string', 'max:30'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
@@ -57,6 +59,7 @@ class ProductController extends Controller
         ]);
 
         $this->ensureUniqueIngredients($validated['ingredients'] ?? []);
+        $imagePath = $request->file('image')?->store('products', 'public');
         $isRecipe = ! empty($validated['ingredients']);
         if ($isRecipe && ! (bool) ($validated['track_stock'] ?? true)) {
             throw ValidationException::withMessages([
@@ -69,7 +72,7 @@ class ProductController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($validated, $isRecipe) {
+        DB::transaction(function () use ($validated, $isRecipe, $imagePath) {
             $category = filled($validated['category_name'] ?? null)
                 ? ProductCategory::query()->firstOrCreate(['name' => trim($validated['category_name'])])
                 : null;
@@ -88,6 +91,7 @@ class ProductController extends Controller
                 'sku' => $sku,
                 'name' => $validated['name'],
                 'description' => $validated['description'] ?? null,
+                'image_path' => $imagePath,
                 'unit' => $validated['unit'],
                 'cost_price' => $isRecipe ? $recipeCost : ($validated['cost_price'] ?? 0),
                 'selling_price' => $validated['selling_price'],
@@ -119,6 +123,7 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'category_name' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'unit' => ['required', 'string', 'max:30'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
@@ -135,6 +140,8 @@ class ProductController extends Controller
         ]);
 
         $this->ensureUniqueIngredients($validated['ingredients'] ?? []);
+        $oldImagePath = $product->image_path;
+        $newImagePath = $request->file('image')?->store('products', 'public');
         $isRecipe = ! empty($validated['ingredients']);
         if ($isRecipe && ! (bool) $validated['track_stock']) {
             throw ValidationException::withMessages([
@@ -147,7 +154,7 @@ class ProductController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($validated, $product, $isRecipe) {
+        DB::transaction(function () use ($validated, $product, $isRecipe, $newImagePath) {
             $category = filled($validated['category_name'] ?? null)
                 ? ProductCategory::query()->firstOrCreate(['name' => trim($validated['category_name'])])
                 : null;
@@ -157,6 +164,7 @@ class ProductController extends Controller
                 'product_category_id' => $category?->id,
                 'name' => $validated['name'],
                 'description' => $validated['description'] ?? null,
+                'image_path' => $newImagePath ?: $product->image_path,
                 'unit' => $validated['unit'],
                 'cost_price' => $isRecipe ? $recipeCost : ($validated['cost_price'] ?? 0),
                 'selling_price' => $validated['selling_price'],
@@ -167,6 +175,10 @@ class ProductController extends Controller
 
             $this->syncRecipe($product, $validated['ingredients'] ?? []);
         });
+
+        if ($newImagePath && $oldImagePath) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
 
         return back()->with('success', 'Produk berhasil diperbarui.');
     }

@@ -10,9 +10,11 @@
                 <div class="ibox">
                     <div class="ibox-title"><h5>{{ $editing ? 'Edit Menu' : 'Input Menu' }}</h5></div>
                     <div class="ibox-content">
-                        <form method="POST" action="{{ $editing ? route('menu-items.update', $editing) : route('menu-items.store') }}" id="menuForm">
+                        <form method="POST" enctype="multipart/form-data" action="{{ $editing ? route('menu-items.update', $editing) : route('menu-items.store') }}" id="menuForm">
                             @csrf
                             <div class="form-group"><label>Nama Menu</label><input type="text" name="name" class="form-control" value="{{ old('name', $editing?->name) }}" required></div>
+                            <div class="form-group"><label>Kategori</label><input type="text" name="category" class="form-control" value="{{ old('category', $editing?->category) }}" placeholder="Contoh: Makanan, Minuman, Snack" maxlength="100"></div>
+                            <div class="form-group"><label>Foto Menu</label><input type="file" name="image" class="form-control" accept="image/jpeg,image/png,image/webp"><small class="text-muted">JPG, PNG, atau WebP; maksimal 4 MB.</small>@if($editing?->image_path)<div class="m-t-xs"><img src="{{ asset('storage/' . $editing->image_path) }}" alt="Foto {{ $editing->name }}" style="width:72px;height:60px;object-fit:cover;border-radius:6px"></div>@endif</div>
                             <div class="form-group"><label>Deskripsi</label><textarea name="description" class="form-control" rows="3">{{ old('description', $editing?->description) }}</textarea></div>
                             <div class="checkbox"><label><input type="checkbox" name="is_resto" value="1" @checked(old('is_resto', $editing?->is_resto))> Menu Resto</label></div>
                             <div class="checkbox"><label><input type="checkbox" name="is_catering" value="1" @checked(old('is_catering', $editing?->is_catering))> Menu Catering</label></div>
@@ -54,7 +56,7 @@
                                                 @endforeach
                                             </div>
                                         </td>
-                                        <td>{{ $menu->category_label }}</td>
+                                        <td>{{ $menu->category ?: $menu->category_label }}</td>
                                         <td>Rp {{ number_format($menu->hpp, 0, ',', '.') }}</td>
                                         <td>Rp {{ number_format($menu->selling_price, 0, ',', '.') }}</td>
                                         <td>

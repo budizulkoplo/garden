@@ -18,6 +18,7 @@ class Product extends Model
         'sku',
         'name',
         'description',
+        'image_path',
         'unit',
         'cost_price',
         'selling_price',

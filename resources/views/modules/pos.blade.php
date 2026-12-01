@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="wrapper wrapper-content animated fadeInRight">
-        <div class="row">
+        <div class="row pos-layout">
             <div class="col-lg-8">
                 <div class="ibox">
                     <div class="ibox-title"><h5>Kasir <small>{{ $unit->name }}</small></h5></div>
@@ -13,9 +13,14 @@
                         @if ($errors->any()) <div class="alert alert-danger">{{ $errors->first() }}</div> @endif
                         <form method="POST" action="{{ route('pos.store') }}" id="posForm">
                             @csrf
-                            <div class="form-group">
-                                <label for="saleType">Jenis transaksi</label>
-                                <select id="saleType" name="sale_type" class="form-control">
+                            <div class="pos-mode-control">
+                                <span class="pos-section-label">Pilih jenis item untuk ditambahkan</span>
+                                <div class="sale-mode-switch" role="tablist" aria-label="Jenis item">
+                                    <button type="button" class="sale-mode-option is-active" role="tab" aria-selected="true" data-sale-mode="product"><i class="fa fa-shopping-basket"></i><span>Produk</span></button>
+                                    <button type="button" class="sale-mode-option" role="tab" aria-selected="false" data-sale-mode="ingredient"><i class="fa fa-leaf"></i><span>Bahan baku</span></button>
+                                    <button type="button" class="sale-mode-option" role="tab" aria-selected="false" data-sale-mode="custom"><i class="fa fa-calendar-plus-o"></i><span>Order custom</span></button>
+                                </div>
+                                <select id="saleType" class="sr-only" tabindex="-1" aria-hidden="true">
                                     <option value="product">Penjualan produk</option>
                                     <option value="ingredient">Penjualan bahan baku</option>
                                     <option value="custom">Order custom — pre-order</option>
@@ -26,8 +31,10 @@
                                 @if ($products->isEmpty())
                                     <div class="alert alert-info">Belum ada produk pada unit ini.</div>
                                 @else
-                                    <div class="row">
-                                        <div class="col-sm-8 form-group">
+                                    <div id="posProductPicker" class="m-b-md"></div>
+                                    <button type="button" class="btn btn-default btn-block pos-mobile-next" data-scroll-to="posCheckoutFields"><i class="fa fa-arrow-down"></i> Lanjut ke pembayaran</button>
+                                    <div class="row pos-product-fallback">
+                                        <div class="form-group ingredient-choice">
                                             <label for="posProduct">Pilih produk</label>
                                             <select id="posProduct" class="form-control">
                                                 <option value="">Pilih produk...</option>
@@ -38,7 +45,7 @@
                                                 @endforeach
                                             </select>
                                         </div>
-                                        <div class="col-sm-2 form-group">
+                                        <div class="form-group ingredient-quantity">
                                             <label for="posQuantity">Jumlah</label>
                                             <input id="posQuantity" type="number" class="form-control" min="0.001" step="0.001" value="1">
                                         </div>
@@ -51,68 +58,46 @@
                             </div>
 
                             <div id="ingredientSalePanel" class="sale-mode-panel" hidden>
+                                <div class="pos-panel-heading"><strong>Pilih bahan baku</strong><small>Harga dan stok tersedia terlihat sebelum ditambahkan.</small></div>
                                 @if ($ingredients->isEmpty())
                                     <div class="alert alert-info">Belum ada bahan baku pada unit ini.</div>
                                 @else
-                                    <div class="row">
-                                        <div class="col-sm-8 form-group">
-                                            <label for="posIngredient">Pilih bahan baku</label>
-                                            <select id="posIngredient" class="form-control">
-                                                <option value="">Pilih bahan...</option>
-                                                @foreach ($ingredients as $ingredient)
-                                                    <option value="{{ $ingredient->id }}" @disabled($ingredient->stock <= 0 || $ingredient->selling_price <= 0)>
-                                                        {{ $ingredient->name }} — {{ $ingredient->selling_price > 0 ? 'Rp ' . number_format((float) $ingredient->selling_price, 0, ',', '.') : 'harga jual belum diatur' }} / {{ $ingredient->unit }} · stok {{ format_qty($ingredient->stock) }} {{ $ingredient->unit }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="col-sm-2 form-group">
-                                            <label for="ingredientQuantity">Jumlah</label>
-                                            <input id="ingredientQuantity" type="number" class="form-control" min="0.001" step="0.001" value="1">
-                                        </div>
-                                        <div class="col-sm-2 form-group">
-                                            <label>&nbsp;</label>
-                                            <button id="addIngredient" class="btn btn-primary btn-block" type="button">Tambah</button>
-                                        </div>
+                                    <div class="ingredient-order-controls">
+                                        <label for="ingredientQuantity">Jumlah per ketukan</label>
+                                        <input id="ingredientQuantity" type="number" class="form-control" min="0.001" step="0.001" value="1">
+                                        <small class="text-muted">Ketuk kartu bahan untuk menambahkannya ke keranjang.</small>
                                     </div>
+                                    <input id="ingredientSearch" type="search" class="form-control ingredient-search" placeholder="Cari bahan baku..." aria-label="Cari bahan baku">
+                                    <div id="posIngredientPicker" class="pos-product-grid ingredient-product-grid"></div>
                                 @endif
+                                <button type="button" class="btn btn-default btn-block pos-mobile-next" data-scroll-to="posCheckoutFields"><i class="fa fa-arrow-down"></i> Lanjut ke pembayaran</button>
                             </div>
 
                             <div id="customOrderPanel" class="sale-mode-panel" hidden>
+                                <div class="pos-panel-heading"><strong>Tambahkan item custom</strong><small>Item custom akan dihitung bersama produk dan bahan baku dalam satu nota.</small></div>
                                 <div class="row">
                                     <div class="col-sm-6 form-group">
-                                        <label for="customTitle">Judul pesanan</label>
-                                        <input id="customTitle" name="custom_title" class="form-control" maxlength="255" disabled>
+                                        <label for="customTitle">Nama item custom</label>
+                                        <input id="customTitle" class="form-control" maxlength="255" disabled>
                                     </div>
                                     <div class="col-sm-6 form-group">
-                                        <label for="customEstimatedPrice">Estimasi harga (Rp)</label>
-                                        <input id="customEstimatedPrice" name="estimated_price" type="number" min="0.01" step="0.01" class="form-control" disabled>
+                                        <label for="customEstimatedPrice">Harga satuan (Rp)</label>
+                                        <input id="customEstimatedPrice" type="number" min="0.01" step="0.01" class="form-control" disabled>
                                     </div>
-                                    <div class="col-sm-6 form-group">
-                                        <label for="customPickupAt">Jadwal pengambilan</label>
-                                        <input id="customPickupAt" name="pickup_at" type="datetime-local" class="form-control" disabled>
+                                    <div class="col-sm-4 form-group">
+                                        <label for="customItemQuantity">Jumlah</label>
+                                        <input id="customItemQuantity" type="number" min="0.001" step="0.001" value="1" class="form-control" disabled>
                                     </div>
-                                    <div class="col-sm-6 form-group">
-                                        <label for="customDescription">Deskripsi</label>
-                                        <textarea id="customDescription" name="custom_description" class="form-control" rows="2" maxlength="5000" disabled></textarea>
+                                    <div class="col-sm-8 form-group">
+                                        <label for="customDescription">Deskripsi (opsional)</label>
+                                        <textarea id="customDescription" class="form-control" rows="2" maxlength="5000" disabled></textarea>
                                     </div>
                                     <div class="col-sm-12 form-group">
-                                        <label for="customSpecifications">Spesifikasi produk</label>
-                                        <textarea id="customSpecifications" name="custom_specifications" class="form-control" rows="3" maxlength="5000" disabled></textarea>
-                                    </div>
-                                    <div class="col-sm-6 form-group">
-                                        <label for="downPayment">DP (opsional, Rp)</label>
-                                        <input id="downPayment" name="down_payment" type="number" min="0" step="0.01" value="0" class="form-control" disabled>
-                                    </div>
-                                    <div class="col-sm-6 form-group" id="downPaymentMethodGroup" hidden>
-                                        <label for="downPaymentMethod">Metode pembayaran DP</label>
-                                        <select id="downPaymentMethod" name="down_payment_method" class="form-control" disabled>
-                                            <option value="">Pilih metode</option>
-                                            <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
-                                        </select>
+                                        <label for="customSpecifications">Spesifikasi (opsional)</label>
+                                        <textarea id="customSpecifications" class="form-control" rows="2" maxlength="5000" disabled></textarea>
                                     </div>
                                 </div>
-                                <p class="text-muted">Order custom hanya dibuat sebagai pre-order dan tidak mengurangi stok otomatis.</p>
+                                <button type="button" id="addCustomItem" class="btn btn-primary btn-block"><i class="fa fa-plus"></i> Tambahkan item custom</button>
                             </div>
 
                             <div class="table-responsive" id="posCartPanel">
@@ -122,7 +107,7 @@
                                 </table>
                             </div>
 
-                            <div class="row">
+                            <div class="row" id="posCheckoutFields">
                                 <div class="col-md-6 form-group">
                                     <label for="posCustomer">Customer</label>
                                     <select name="customer_id" id="posCustomer" class="form-control">
@@ -131,16 +116,6 @@
                                             <option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}">{{ $customer->name }}</option>
                                         @endforeach
                                     </select>
-                                </div>
-                                <div id="customCustomerFields" class="col-md-6" hidden>
-                                    <div class="form-group">
-                                        <label for="customCustomerName">Nama customer baru</label>
-                                        <input id="customCustomerName" name="customer_name" class="form-control" maxlength="255" disabled>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="customCustomerPhone">Telepon</label>
-                                        <input id="customCustomerPhone" name="customer_phone" class="form-control" maxlength="50" disabled>
-                                    </div>
                                 </div>
                                 <div class="col-md-6 form-group" id="directPaymentFields">
                                     <label for="paymentMethod">Metode pembayaran</label>
@@ -192,17 +167,78 @@
 @section('scripts')
     @parent
     <style>
+        .pos-mode-control { margin:0 0 18px; }
+        .pos-section-label { display:block; margin-bottom:8px; color:#47574f; font-size:12px; font-weight:700; }
+        .sale-mode-switch { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+        .sale-mode-option { display:flex; min-height:54px; align-items:center; justify-content:center; gap:8px; padding:9px 12px; border:1px solid #dce9e2; border-radius:10px; background:#fff; color:#40534a; font-weight:600; }
+        .sale-mode-option i { color:#07845f; }
+        .sale-mode-option.is-active { border-color:#07966c; background:#eaf8f1; color:#066c4e; box-shadow:inset 0 0 0 1px #07966c; }
+        .sale-mode-panel { min-width:0; padding:14px; margin-bottom:18px; border:1px solid #e5eee9; border-radius:12px; background:#fbfdfc; }
+        .pos-panel-heading { display:flex; flex-direction:column; gap:4px; margin-bottom:14px; }
+        .pos-panel-heading strong { color:#263b31; font-size:15px; }
+        .pos-panel-heading small,.custom-order-note { color:#71827a; }
+        .pos-category-tabs { display:flex; gap:7px; margin-bottom:8px; overflow-x:auto; overflow-y:hidden; padding:2px 1px 8px; white-space:nowrap; scrollbar-width:thin; -webkit-overflow-scrolling:touch; }
+        .pos-category-tabs > li { float:none; flex:0 0 auto; display:block; }
+        .pos-category-tabs > li > a { min-height:40px; padding:10px 14px; border:1px solid #e1ebe5; border-radius:999px; background:#fff; color:#4e6258; }
+        .pos-category-tabs > li.active > a,.pos-category-tabs > li.active > a:hover,.pos-category-tabs > li.active > a:focus { border:1px solid #07845f; background:#07845f; color:#fff; }
+        .pos-product-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:12px; padding:8px 0 14px; }
+        .pos-product-card { display:flex; min-width:0; flex-direction:column; align-items:stretch; gap:6px; padding:10px; border:1px solid #e5eee9; border-radius:12px; background:#fff; color:#34443d; text-align:left; transition:.15s ease; }
+        .pos-product-card:hover:not(:disabled) { border-color:#10a878; box-shadow:0 6px 16px rgba(5,150,105,.13); transform:translateY(-1px); }
+        .pos-product-card:disabled { opacity:.55; cursor:not-allowed; }
+        .pos-product-card[hidden] { display:none; }
+        .pos-product-card img,.pos-product-placeholder { width:100%; height:clamp(82px,12vw,120px); object-fit:cover; border-radius:8px; }
+        .pos-product-placeholder { display:grid; place-items:center; background:#eff8f3; color:#5aa888; font-size:28px; }
+        .pos-product-name { min-height:34px; font-weight:600; }
+        .pos-product-card strong { color:#087f5b; }
+        .pos-product-card small { color:#71827a; }
+        .pos-cart-quantity { width:88px; min-width:72px; min-height:38px; padding:6px 8px; }
+        .pos-cart-details { display:block; margin-top:3px; color:#71827a; white-space:pre-line; }
+        #productSalePanel > .row { display:none; }
+        .ingredient-order-controls { display:grid; grid-template-columns:160px minmax(100px,180px); align-items:center; gap:8px 12px; margin:0 0 12px; }
+        .ingredient-order-controls label { margin:0; }
+        .ingredient-order-controls small { grid-column:1 / -1; }
+        .ingredient-search { margin-bottom:8px; }
+        .ingredient-product-grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+        .custom-order-note { padding:10px 12px; border-radius:8px; background:#eff8f3; font-size:12px; }
+        .pos-mobile-next { display:none; }
+        .sale-mode-panel .form-control { min-height:42px; }
         .pos-total-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; margin-bottom:12px; border-top:1px solid #e8f0ec; font-size:16px; }
         .pos-total-row strong { color:#047857; font-size:22px; }
         .pos-recent-row { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #edf2ef; }
         .pos-recent-row:last-child { border-bottom:0; }
         .pos-recent-row small, .pos-recent-row a { display:block; margin-top:4px; }
+        @media (max-width: 767px) {
+            .wrapper-content { padding:12px 8px 24px; }
+            .ibox-content { padding:14px; }
+            .sale-mode-switch { gap:6px; }
+            .sale-mode-option { min-height:62px; flex-direction:column; gap:4px; padding:7px 3px; font-size:11px; }
+            .sale-mode-option i { font-size:16px; }
+            .sale-mode-panel { padding:11px; }
+            .pos-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+            .pos-product-card { padding:8px; }
+            .pos-product-card img,.pos-product-placeholder { height:90px; }
+            .pos-mobile-next { display:block; position:sticky; bottom:8px; z-index:2; min-height:44px; border-color:#07845f; background:#fff; color:#087f5b; box-shadow:0 4px 14px rgba(0,0,0,.12); }
+            .ingredient-order-controls { grid-template-columns:1fr 100px; }
+            .pos-total-row { position:sticky; bottom:0; z-index:2; padding:12px 10px; border:1px solid #dce9e2; border-radius:9px; background:rgba(255,255,255,.97); }
+            #submitSale { min-height:50px; }
+            #posCartPanel { margin:0 -4px 12px; }
+            #posCartPanel th:nth-child(2),#posCartPanel td:nth-child(2) { display:none; }
+            #posCartPanel table { min-width:420px; }
+        }
+        @media (min-width:768px) and (max-width:1199px) {
+            .pos-product-grid { grid-template-columns:repeat(auto-fill,minmax(125px,1fr)); gap:9px; }
+            .pos-product-card { padding:8px; }
+            .pos-product-card img,.pos-product-placeholder { height:95px; }
+            .sale-mode-option { min-height:58px; }
+        }
     </style>
     <script>
         (function () {
             const products = {{ \Illuminate\Support\Js::from($products->map(fn ($product) => [
                 'id' => $product->id,
                 'name' => $product->name,
+                'category' => $product->category?->name ?? 'Lainnya',
+                'image' => $product->image_path ? asset('storage/' . $product->image_path) : null,
                 'sku' => $product->sku,
                 'price' => (float) $product->selling_price,
                 'unit' => $product->unit,
@@ -234,16 +270,51 @@
             const paymentMethod = document.getElementById('paymentMethod');
             const directPaymentFields = document.getElementById('directPaymentFields');
             const customerSelect = document.getElementById('posCustomer');
-            const customCustomerFields = document.getElementById('customCustomerFields');
-            const customCustomerName = document.getElementById('customCustomerName');
-            const customCustomerPhone = document.getElementById('customCustomerPhone');
-            const downPayment = document.getElementById('downPayment');
-            const downPaymentMethodGroup = document.getElementById('downPaymentMethodGroup');
-            const downPaymentMethod = document.getElementById('downPaymentMethod');
-            const estimatedPrice = document.getElementById('customEstimatedPrice');
+            const customItems = new Map();
+            let customItemId = 0;
             const formatMoney = (value) => 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value || 0);
 
+            function renderProductPicker() {
+                const holder = document.getElementById('posProductPicker');
+                if (!holder) return;
+                const groups = new Map();
+                products.forEach((product) => {
+                    const category = product.category || 'Lainnya';
+                    if (!groups.has(category)) groups.set(category, []);
+                    groups.get(category).push(product);
+                });
+                const categories = [...groups.keys()];
+                const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+                holder.innerHTML = `
+                    <ul class="nav nav-tabs pos-category-tabs">${categories.map((category, index) => `<li class="${index === 0 ? 'active' : ''}"><a href="#pos-category-${index}" data-toggle="tab">${escapeHtml(category)}</a></li>`).join('')}</ul>
+                    <div class="tab-content">${categories.map((category, index) => `
+                        <div class="tab-pane ${index === 0 ? 'active' : ''}" id="pos-category-${index}"><div class="pos-product-grid">
+                            ${groups.get(category).map((product) => `
+                                <button type="button" class="pos-product-card" data-add-product="${product.id}" ${product.track_stock && product.available <= 0 ? 'disabled' : ''}>
+                                    ${product.image ? `<img src="${escapeHtml(product.image)}" alt="">` : '<span class="pos-product-placeholder"><i class="fa fa-leaf"></i></span>'}
+                                    <span class="pos-product-name">${escapeHtml(product.name)}</span>
+                                    <strong>${formatMoney(product.price)}</strong>
+                                    <small>${product.track_stock ? `Stok ${product.available} ${escapeHtml(product.unit)}` : 'Stok tidak dilacak'}</small>
+                                </button>`).join('')}
+                        </div></div>`).join('')}</div>`;
+            }
+
+            function renderIngredientPicker() {
+                const holder = document.getElementById('posIngredientPicker');
+                if (!holder) return;
+                const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+                holder.innerHTML = ingredients.map((ingredient) => `
+                    <button type="button" class="pos-product-card" data-add-ingredient="${ingredient.id}" ${ingredient.available <= 0 || ingredient.price <= 0 ? 'disabled' : ''}>
+                        <span class="pos-product-placeholder"><i class="fa fa-leaf"></i></span>
+                        <span class="pos-product-name">${escapeHtml(ingredient.name)}</span>
+                        <strong>${formatMoney(ingredient.price)} / ${escapeHtml(ingredient.unit)}</strong>
+                        <small>${ingredient.price > 0 ? `Stok ${escapeHtml(ingredient.available)} ${escapeHtml(ingredient.unit)}` : 'Harga jual belum diatur'}</small>
+                    </button>
+                `).join('');
+            }
+
             function itemFor(type, id) {
+                if (type === 'custom') return customItems.get(Number(id));
                 return (type === 'ingredient' ? ingredients : products).find((item) => item.id === id);
             }
 
@@ -253,33 +324,30 @@
                 productPanel.hidden = mode !== 'product';
                 ingredientPanel.hidden = mode !== 'ingredient';
                 customPanel.hidden = !isCustom;
-                cartPanel.hidden = isCustom;
-                directPaymentFields.hidden = isCustom;
-                document.getElementById('discountGroup').hidden = isCustom;
-                discountInput.disabled = isCustom;
-                paymentMethod.disabled = isCustom;
-                paymentMethod.required = !isCustom;
-                receivedInput.disabled = isCustom;
-                receivedGroup.hidden = isCustom || paymentMethod.value !== 'cash';
+                cartPanel.hidden = false;
+                directPaymentFields.hidden = false;
+                document.getElementById('discountGroup').hidden = false;
+                discountInput.disabled = false;
+                paymentMethod.disabled = false;
+                paymentMethod.required = true;
+                receivedInput.disabled = false;
+                receivedGroup.hidden = paymentMethod.value !== 'cash';
 
-                ['customTitle', 'customEstimatedPrice', 'customPickupAt', 'customDescription', 'customSpecifications', 'downPayment'].forEach((id) => {
+                ['customTitle', 'customEstimatedPrice', 'customItemQuantity', 'customDescription', 'customSpecifications'].forEach((id) => {
                     const input = document.getElementById(id);
                     input.disabled = !isCustom;
-                    input.required = isCustom && id !== 'downPayment';
+                    input.required = isCustom && ['customTitle', 'customEstimatedPrice'].includes(id);
                 });
-                customCustomerFields.hidden = !isCustom;
-                customCustomerName.disabled = !isCustom || Boolean(customerSelect.value);
-                customCustomerPhone.disabled = !isCustom || Boolean(customerSelect.value);
-                customCustomerName.required = isCustom && !customerSelect.value;
-                downPaymentMethodGroup.hidden = !isCustom || Number(downPayment.value || 0) <= 0;
-                downPaymentMethod.disabled = !isCustom || Number(downPayment.value || 0) <= 0;
-                downPaymentMethod.required = isCustom && Number(downPayment.value || 0) > 0;
-                submitButton.textContent = isCustom ? 'Simpan Pre-order' : 'Selesaikan Transaksi';
+                submitButton.textContent = 'Selesaikan Transaksi';
+                document.querySelectorAll('[data-sale-mode]').forEach((button) => {
+                    const active = button.dataset.saleMode === mode;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
                 renderCart();
             }
 
             function renderCart() {
-                const mode = saleType.value;
                 cartBody.replaceChildren();
                 let subtotal = 0;
                 let index = 0;
@@ -287,15 +355,39 @@
                 cart.forEach((quantity, cartKey) => {
                     const [type, rawId] = cartKey.split(':');
                     const id = Number(rawId);
-                    const item = itemFor(type, id);
+                    const item = itemFor(type, type === 'custom' ? rawId : id);
                     if (!item) return;
 
                     const lineTotal = item.price * quantity;
                     subtotal += lineTotal;
                     const row = document.createElement('tr');
-                    row.insertCell().textContent = item.name;
+                    const nameCell = row.insertCell();
+                    nameCell.textContent = item.name;
+                    if (type === 'custom' && item.description) {
+                        const details = document.createElement('small');
+                        details.className = 'pos-cart-details';
+                        details.textContent = item.description;
+                        nameCell.appendChild(details);
+                    }
                     row.insertCell().textContent = formatMoney(item.price) + ' / ' + item.unit;
-                    row.insertCell().textContent = quantity + ' ' + item.unit;
+                    const quantityCell = row.insertCell();
+                    const quantityInput = document.createElement('input');
+                    quantityInput.type = 'number';
+                    quantityInput.className = 'form-control pos-cart-quantity';
+                    quantityInput.min = '0.001';
+                    quantityInput.step = '0.001';
+                    quantityInput.value = quantity;
+                    quantityInput.setAttribute('aria-label', `Jumlah ${item.name}`);
+                    if ((type === 'ingredient' || item.track_stock) && Number.isFinite(Number(item.available))) {
+                        quantityInput.max = Math.max(Number(item.available), 0).toString();
+                    }
+                    quantityInput.addEventListener('change', function () {
+                        const nextQuantity = Number(this.value);
+                        if (!Number.isFinite(nextQuantity) || nextQuantity <= 0) return;
+                        cart.set(cartKey, nextQuantity);
+                        renderCart();
+                    });
+                    quantityCell.appendChild(quantityInput);
                     row.insertCell().textContent = formatMoney(lineTotal);
                     const actionCell = row.insertCell();
                     const removeButton = document.createElement('button');
@@ -304,19 +396,36 @@
                     removeButton.textContent = 'Hapus';
                     removeButton.addEventListener('click', function () {
                         cart.delete(cartKey);
+                        if (type === 'custom') customItems.delete(id);
                         renderCart();
                     });
                     actionCell.appendChild(removeButton);
 
-                    const itemField = document.createElement('input');
-                    itemField.type = 'hidden';
-                    itemField.name = `items[${index}][${type === 'ingredient' ? 'ingredient_id' : 'product_id'}]`;
-                    itemField.value = id;
+                    const typeField = document.createElement('input');
+                    typeField.type = 'hidden';
+                    typeField.name = `items[${index}][type]`;
+                    typeField.value = type;
+                    row.appendChild(typeField);
+                    if (type === 'custom') {
+                        [['custom_title', item.name], ['custom_description', item.description || ''], ['custom_specifications', item.specifications || ''], ['unit_price', item.price]].forEach(([field, value]) => {
+                            const input = document.createElement('input');
+                            input.type = 'hidden';
+                            input.name = `items[${index}][${field}]`;
+                            input.value = value;
+                            row.appendChild(input);
+                        });
+                    } else {
+                        const itemField = document.createElement('input');
+                        itemField.type = 'hidden';
+                        itemField.name = `items[${index}][${type === 'ingredient' ? 'ingredient_id' : 'product_id'}]`;
+                        itemField.value = id;
+                        row.appendChild(itemField);
+                    }
                     const quantityField = document.createElement('input');
                     quantityField.type = 'hidden';
                     quantityField.name = `items[${index}][quantity]`;
                     quantityField.value = quantity;
-                    row.append(itemField, quantityField);
+                    row.appendChild(quantityField);
                     cartBody.appendChild(row);
                     index += 1;
                 });
@@ -330,13 +439,6 @@
                     cartBody.appendChild(row);
                 }
 
-                if (mode === 'custom') {
-                    totalTitle.textContent = 'Estimasi harga';
-                    totalLabel.textContent = formatMoney(Number(estimatedPrice.value || 0));
-                    submitButton.disabled = false;
-                    return;
-                }
-
                 const discount = Math.min(Number(discountInput.value) || 0, subtotal);
                 const total = Math.max(subtotal - discount, 0);
                 totalTitle.textContent = 'Total pembayaran';
@@ -347,10 +449,10 @@
                 }
             }
 
-            function addItem(type) {
-                const select = document.getElementById(type === 'ingredient' ? 'posIngredient' : 'posProduct');
+            function addItem(type, itemId = null) {
+                const select = document.getElementById('posProduct');
                 const quantity = Number(document.getElementById(type === 'ingredient' ? 'ingredientQuantity' : 'posQuantity').value);
-                const id = Number(select?.value);
+                const id = Number(itemId ?? select?.value);
                 const item = itemFor(type, id);
                 if (!item || !Number.isFinite(quantity) || quantity <= 0) return;
 
@@ -366,26 +468,68 @@
             }
 
             saleType.addEventListener('change', function () {
-                cart.clear();
                 setMode();
             });
-            document.getElementById('addProduct')?.addEventListener('click', () => addItem('product'));
-            document.getElementById('addIngredient')?.addEventListener('click', () => addItem('ingredient'));
+            document.querySelectorAll('[data-sale-mode]').forEach((button) => {
+                button.addEventListener('click', function () {
+                    saleType.value = this.dataset.saleMode;
+                    saleType.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            });
+            document.querySelectorAll('[data-scroll-to]').forEach((button) => {
+                button.addEventListener('click', function () {
+                    document.getElementById(this.dataset.scrollTo)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            });
+            document.getElementById('posProductPicker')?.addEventListener('click', function (event) {
+                const card = event.target.closest('[data-add-product]');
+                if (!card || card.disabled) return;
+                addItem('product', Number(card.dataset.addProduct));
+            });
+            document.getElementById('posIngredientPicker')?.addEventListener('click', function (event) {
+                const card = event.target.closest('[data-add-ingredient]');
+                if (!card || card.disabled) return;
+                addItem('ingredient', Number(card.dataset.addIngredient));
+            });
+            document.getElementById('ingredientSearch')?.addEventListener('input', function () {
+                const query = this.value.trim().toLocaleLowerCase('id');
+                document.querySelectorAll('[data-add-ingredient]').forEach((card) => {
+                    card.hidden = !card.innerText.toLocaleLowerCase('id').includes(query);
+                });
+            });
+            document.getElementById('addCustomItem')?.addEventListener('click', function () {
+                const title = document.getElementById('customTitle');
+                const priceInput = document.getElementById('customEstimatedPrice');
+                const quantityInput = document.getElementById('customItemQuantity');
+                if (!title.value.trim()) { title.reportValidity(); return; }
+                if (!priceInput.value || Number(priceInput.value) <= 0) { priceInput.reportValidity(); return; }
+                const id = ++customItemId;
+                customItems.set(id, {
+                    id,
+                    name: title.value.trim(),
+                    price: Number(priceInput.value),
+                    unit: 'item',
+                    track_stock: false,
+                    description: document.getElementById('customDescription').value.trim(),
+                    specifications: document.getElementById('customSpecifications').value.trim(),
+                });
+                cart.set(`custom:${id}`, Math.max(Number(quantityInput.value || 1), 0.001));
+                title.value = '';
+                priceInput.value = '';
+                quantityInput.value = '1';
+                document.getElementById('customDescription').value = '';
+                document.getElementById('customSpecifications').value = '';
+                renderCart();
+            });
             discountInput.addEventListener('input', renderCart);
-            estimatedPrice.addEventListener('input', renderCart);
-            downPayment.addEventListener('input', setMode);
             paymentMethod.addEventListener('change', setMode);
-            customerSelect.addEventListener('change', function () {
-                const selected = this.options[this.selectedIndex];
-                customCustomerName.value = selected.dataset.name || '';
-                customCustomerPhone.value = selected.dataset.phone || '';
-                setMode();
-            });
             form.addEventListener('submit', function (event) {
-                if (saleType.value !== 'custom' && cart.size === 0) {
+                if (cart.size === 0) {
                     event.preventDefault();
                 }
             });
+            renderProductPicker();
+            renderIngredientPicker();
             setMode();
         }());
     </script>

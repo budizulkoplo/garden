@@ -5,17 +5,22 @@
 @section('content')
     <div class="wrapper wrapper-content animated fadeInRight">
         @include('modules.partials.alerts')
-        <div class="row">
-            <div class="col-lg-7">
+        <div class="mobile-order-switch" role="tablist" aria-label="Menu dan keranjang">
+            <button type="button" class="is-active" role="tab" aria-selected="true" data-order-view="menu">Pilih menu</button>
+            <button type="button" role="tab" aria-selected="false" data-order-view="cart">Keranjang <span id="mobileOrderCount">0</span></button>
+        </div>
+        <div class="row restaurant-order-layout">
+            <div class="col-lg-7 mobile-order-panel is-current" id="orderMenuPanel">
                 <div class="ibox">
                     <div class="ibox-title"><h5>Pilih Menu Resto</h5></div>
                     <div class="ibox-content">
+                        <div class="form-group"><input id="menuSearch" type="search" class="form-control" placeholder="Cari nama menu..."></div>
                         <ul class="nav nav-tabs" id="menuTabs"></ul>
                         <div class="tab-content" id="menuTabContent"></div>
                     </div>
                 </div>
             </div>
-            <div class="col-lg-5">
+            <div class="col-lg-5 mobile-order-panel" id="orderCartPanel">
                 <div class="ibox">
                     <div class="ibox-title"><h5>Keranjang Order</h5></div>
                     <div class="ibox-content">
@@ -124,21 +129,22 @@
 @section('scripts')
     @parent
     <style>
-        .menu-card {
-            border: 1px solid #e7eaec;
-            border-radius: 10px;
-            padding: 14px;
-            margin-bottom: 12px;
-            cursor: pointer;
-            transition: .15s ease;
-            min-height: 110px;
-        }
-
-        .menu-card:hover {
-            border-color: #1c84c6;
-            box-shadow: 0 8px 18px rgba(28, 132, 198, .12);
-            transform: translateY(-1px);
-        }
+        .menu-card { display:flex; flex-direction:column; width:100%; min-height:0; height:100%; margin:0; overflow:hidden; padding:0; border:1px solid #e3ece7; border-radius:12px; background:#fff; color:#34443d; text-align:left; transition:.15s ease; }
+        .menu-card:hover { border-color:#10a878; box-shadow:0 8px 18px rgba(5,150,105,.13); transform:translateY(-1px); }
+        .menu-card img,.menu-card-placeholder { width:100%; height:clamp(86px,12vw,135px); object-fit:cover; }
+        .menu-card-placeholder { display:grid; place-items:center; background:#eff8f3; color:#5aa888; font-size:30px; }
+        .menu-card-copy { display:flex; flex:1; flex-direction:column; align-items:flex-start; gap:5px; padding:10px 12px; }
+        .menu-card-copy strong { color:#263b31; }
+        .menu-card-copy .menu-price { color:#087f5b; font-weight:700; }
+        .menu-card-copy small { color:#71827a; }
+        #menuTabs { overflow-x:auto; white-space:nowrap; }
+        #menuTabs > li { float:none; display:inline-block; margin-right:4px; }
+        #menuTabs > li > a { min-height:40px; padding:10px 14px; border-radius:999px; }
+        #menuTabs > li.active > a { border:1px solid #07845f; background:#07845f; color:#fff; }
+        #menuTabs { display:flex; gap:6px; margin-bottom:12px; overflow-x:auto; overflow-y:hidden; padding:2px 0 8px; white-space:nowrap; -webkit-overflow-scrolling:touch; }
+        #menuTabs > li { flex:0 0 auto; }
+        .menu-card-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin:0 !important; }
+        .menu-card-grid > div { width:auto; padding:0; }
 
         .order-row {
             display: grid;
@@ -162,6 +168,28 @@
             border-radius: 50%;
             background: #1c84c6;
             color: #fff;
+            min-width:36px;
+            min-height:36px;
+        }
+        .mobile-order-switch { display:none; }
+        @media (max-width:767px) {
+            .wrapper-content { padding:12px 8px 24px; }
+            .ibox-content { padding:14px; }
+            .menu-card-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+            .menu-card-copy { padding:8px; }
+            .order-row { grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+            .order-row > div:nth-child(3) { justify-self:start; }
+            .order-row > div:nth-child(4) { justify-self:end; }
+            .qty-btn { min-width:40px; min-height:40px; }
+        }
+        @media (max-width:899px) {
+            .mobile-order-switch { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+            .mobile-order-switch button { min-height:46px; border:1px solid #dce9e2; border-radius:9px; background:#fff; color:#3c5147; font-weight:600; }
+            .mobile-order-switch button.is-active { border-color:#07845f; background:#07845f; color:#fff; }
+            #mobileOrderCount { display:inline-grid; min-width:22px; height:22px; place-items:center; margin-left:4px; border-radius:99px; background:#eaf8f1; color:#087f5b; font-size:12px; }
+            .mobile-order-switch button.is-active #mobileOrderCount { background:#fff; }
+            .mobile-order-panel { display:none; }
+            .mobile-order-panel.is-current { display:block; }
         }
     </style>
 
@@ -170,18 +198,18 @@
         const editingOrder = @json($editingOrderJson);
         const orderState = {};
 
-        function getTabKey(item) {
-            const first = (item.name || '').charAt(0).toUpperCase();
-            if (first <= 'F') return 'A-F';
-            if (first <= 'L') return 'G-L';
-            if (first <= 'R') return 'M-R';
-            return 'S-Z';
+        function groupedMenuItems() {
+            const groups = {};
+            restaurantMenuItems.forEach((item) => {
+                const category = item.category || 'Lainnya';
+                if (!groups[category]) groups[category] = [];
+                groups[category].push(item);
+            });
+            return groups;
         }
 
-        function groupedMenuItems() {
-            const groups = {'A-F': [], 'G-L': [], 'M-R': [], 'S-Z': []};
-            restaurantMenuItems.forEach((item) => groups[getTabKey(item)].push(item));
-            return groups;
+        function escapeMenuHtml(value) {
+            return String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
         }
 
         function formatRupiah(value) {
@@ -196,20 +224,19 @@
 
             tabList.innerHTML = keys.map((key, index) => `
                 <li class="${index === 0 ? 'active' : ''}">
-                    <a href="#tab-${key.replace(/[^A-Z]/g, '')}" data-toggle="tab">${key}</a>
+                    <a href="#menu-category-${index}" data-toggle="tab">${escapeMenuHtml(key)}</a>
                 </li>
             `).join('');
 
             tabContent.innerHTML = keys.map((key, index) => `
-                <div id="tab-${key.replace(/[^A-Z]/g, '')}" class="tab-pane ${index === 0 ? 'active' : ''}">
-                    <div class="row" style="margin-top:12px;">
+                <div id="menu-category-${index}" class="tab-pane ${index === 0 ? 'active' : ''}">
+                    <div class="row menu-card-grid" style="margin-top:12px;">
                         ${groups[key].map((item) => `
                             <div class="col-md-6">
-                                <div class="menu-card" onclick="addMenuToOrder(${item.id})">
-                                    <strong>${item.name}</strong>
-                                    <div class="text-muted small m-t-xs">${formatRupiah(item.price)}</div>
-                                    <div class="m-t-sm"><span class="label label-primary">Klik untuk tambah</span></div>
-                                </div>
+                                <button type="button" class="menu-card" onclick="addMenuToOrder(${item.id})">
+                                    ${item.image ? `<img src="${escapeMenuHtml(item.image)}" alt="">` : '<span class="menu-card-placeholder"><i class="fa fa-cutlery"></i></span>'}
+                                    <span class="menu-card-copy"><strong>${escapeMenuHtml(item.name)}</strong><span class="menu-price">${formatRupiah(item.price)}</span><small>Klik untuk tambah</small></span>
+                                </button>
                             </div>
                         `).join('')}
                     </div>
@@ -245,6 +272,8 @@
             const list = document.getElementById('orderList');
             const hiddenInputs = document.getElementById('hiddenOrderInputs');
             const items = Object.values(orderState);
+            const mobileCount = document.getElementById('mobileOrderCount');
+            if (mobileCount) mobileCount.textContent = String(items.reduce((total, item) => total + Number(item.qty), 0));
 
             if (!items.length) {
                 list.innerHTML = '<div class="text-muted">Belum ada menu dipilih.</div>';
@@ -285,6 +314,12 @@
         }
 
         renderMenuTabs();
+        document.getElementById('menuSearch').addEventListener('input', function () {
+            const query = this.value.trim().toLocaleLowerCase('id');
+            document.querySelectorAll('.menu-card-grid > div').forEach((card) => {
+                card.hidden = !card.innerText.toLocaleLowerCase('id').includes(query);
+            });
+        });
         if (editingOrder && editingOrder.items) {
             editingOrder.items.forEach((item) => {
                 const menu = restaurantMenuItems.find((row) => Number(row.id) === Number(item.menu_item_id));
@@ -314,6 +349,20 @@
         document.getElementById('orderCashReceived').addEventListener('input', () => {
             const subtotal = Object.values(orderState).reduce((carry, item) => carry + (Number(item.price) * Number(item.qty)), 0);
             updateOrderPaymentSummary(subtotal);
+        });
+
+        document.querySelectorAll('[data-order-view]').forEach((button) => {
+            button.addEventListener('click', function () {
+                const view = this.dataset.orderView;
+                document.querySelectorAll('[data-order-view]').forEach((tab) => {
+                    const active = tab === this;
+                    tab.classList.toggle('is-active', active);
+                    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                document.getElementById('orderMenuPanel').classList.toggle('is-current', view === 'menu');
+                document.getElementById('orderCartPanel').classList.toggle('is-current', view === 'cart');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
         });
 
         document.getElementById('restaurantOrderForm').addEventListener('submit', () => {
