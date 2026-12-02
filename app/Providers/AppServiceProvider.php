@@ -7,11 +7,15 @@ use App\Models\Menu;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function boot()
     {
+        if (app()->environment('local')) {
+            URL::forceScheme('https');
+        }
         View::composer('layouts.navigation', function ($view) {
             try {
                 $user = Auth::user();
