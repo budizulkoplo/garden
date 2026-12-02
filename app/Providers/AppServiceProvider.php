@@ -13,9 +13,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot()
     {
-        if (app()->environment('local')) {
-            URL::forceScheme('https');
-        }
+        // if (app()->environment('local')) {
+        //     URL::forceScheme('https');
+        // }
         View::composer('layouts.navigation', function ($view) {
             try {
                 $user = Auth::user();

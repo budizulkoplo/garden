@@ -61,10 +61,10 @@
             border-radius: 10px;
             box-shadow: none;
             background: #fff;
-            text-align: center;
+            text-align: left;
             transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
         }
-        .form-control::placeholder { text-align: center; }
+        .form-control::placeholder { text-align: left; }
         .form-control:focus {
             border-color: #10b981;
             box-shadow: 0 0 0 3px rgba(16, 185, 129, .12), 0 5px 12px rgba(5, 150, 105, .08);
