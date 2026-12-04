@@ -175,6 +175,31 @@
                         @endforelse
                     </div>
                 </div>
+                <div class="ibox">
+                    <div class="ibox-title"><h5><i class="fa fa-shopping-bag"></i> Pengambilan Pre-order</h5></div>
+                    <div class="ibox-content">
+                        <input type="search" id="pickupOrderSearch" class="form-control m-b-sm" placeholder="Cari nomor pre-order, customer, atau telepon..." aria-label="Cari pre-order untuk pengambilan">
+                        <div class="pickup-order-list" id="pickupOrderList">
+                            @forelse($pickupOrders as $pickupOrder)
+                                <button type="button" class="pickup-order-option" data-pickup-order="{{ $pickupOrder->id }}" data-action="{{ route('preorders.status', $pickupOrder) }}" data-search="{{ strtolower($pickupOrder->order_number.' '.$pickupOrder->customer_name.' '.$pickupOrder->customer_phone) }}" data-balance="{{ (float)$pickupOrder->balance_due }}" data-label="{{ $pickupOrder->order_number }} · {{ $pickupOrder->customer_name }}">
+                                    <strong><i class="fa fa-file-text-o"></i> {{ $pickupOrder->order_number }}</strong><span><i class="fa fa-user"></i> {{ $pickupOrder->customer_name }} - <i class="fa fa-clock-o"></i> {{ $pickupOrder->pickup_at->format('d/m/Y H:i') }}</span><small><i class="fa fa-cubes"></i> {{ $pickupOrder->items->map(fn($item) => $item->product_name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') ?: $pickupOrder->title }} - <i class="fa fa-credit-card"></i> Sisa Rp {{ number_format((float)$pickupOrder->balance_due,0,',','.') }}</small>
+                                </button>
+                            @empty
+                                <p class="text-muted" id="pickupOrderEmpty">Tidak ada pre-order siap diambil yang menunggu pelunasan.</p>
+                            @endforelse
+                        </div>
+                        <p class="text-muted" id="pickupNoMatch" hidden>Tidak ada pre-order yang cocok.</p>
+                        <form method="POST" id="pickupCheckoutForm" action="#" class="pickup-checkout" hidden>
+                            @csrf
+                            <input type="hidden" name="status" value="completed">
+                            <input type="hidden" name="return_to" value="pos">
+                            <div class="pickup-selected-order" id="pickupSelectedOrder"></div>
+                            <label for="pickupPaymentMethod">Metode pelunasan</label><select class="form-control m-b-sm" name="payment_method" id="pickupPaymentMethod" required><option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option></select>
+                            <label for="pickupAmountReceived">Jumlah diterima (Rp)</label><input type="number" class="form-control m-b-sm" name="amount_received" id="pickupAmountReceived" min="0" step="0.01" required>
+                            <button type="submit" class="btn btn-success btn-block"><i class="fa fa-check-circle"></i> Konfirmasi pengambilan dan pelunasan</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -232,6 +257,15 @@
         .pos-total-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; margin-bottom:12px; border-top:1px solid #e8f0ec; font-size:16px; }
         .pos-total-row strong { color:#047857; font-size:22px; }
         .pos-recent-row { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #edf2ef; }
+        .pickup-order-list { display:grid; gap:7px; max-height:330px; overflow:auto; }
+        .pickup-order-option { display:grid; gap:3px; width:100%; padding:10px; border:1px solid #e3ece7; border-radius:8px; background:#fff; color:#35483f; text-align:left; }
+        .pickup-order-option:hover,.pickup-order-option.is-selected { border-color:#07845f; background:#f0faf5; }
+        .pickup-order-option strong { color:#14532d; }.pickup-order-option strong i { color:#0e7490; }
+        .pickup-order-option span,.pickup-order-option small { color:#62746b; line-height:1.6; }
+        .pickup-order-option span i.fa-user { color:#7c3aed; }.pickup-order-option span i.fa-clock-o { color:#2563eb; }
+        .pickup-order-option small i.fa-cubes { color:#059669; }.pickup-order-option small i.fa-credit-card { color:#d97706; }
+        .pickup-checkout { padding-top:12px; margin-top:12px; border-top:1px solid #e5eee9; }
+        .pickup-selected-order { padding:10px; margin-bottom:10px; border-radius:8px; background:#eff8f3; color:#315b4a; }
         .pos-recent-row:last-child { border-bottom:0; }
         .pos-recent-row small, .pos-recent-row a { display:block; margin-top:4px; }
         @media (max-width: 767px) {
@@ -644,6 +678,11 @@
                     if (cart.size > 0 && window.toastr) window.toastr.error('Pilih customer yang akan ditautkan ke transaksi.');
                 }
             });
+            const pickupSearch=document.getElementById('pickupOrderSearch');
+            const pickupForm=document.getElementById('pickupCheckoutForm');
+            const pickupAmount=document.getElementById('pickupAmountReceived');
+            pickupSearch?.addEventListener('input',function(){const q=this.value.trim().toLocaleLowerCase('id');let visible=0;document.querySelectorAll('[data-pickup-order]').forEach(card=>{card.hidden=!card.dataset.search.includes(q);if(!card.hidden)visible++;});document.getElementById('pickupNoMatch').hidden=visible>0||!q;});
+            document.getElementById('pickupOrderList')?.addEventListener('click',function(event){const card=event.target.closest('[data-pickup-order]');if(!card)return;document.querySelectorAll('[data-pickup-order]').forEach(item=>item.classList.toggle('is-selected',item===card));pickupForm.action=card.dataset.action;pickupForm.hidden=false;document.getElementById('pickupSelectedOrder').textContent=`${card.dataset.label} — Sisa tagihan ${formatMoney(Number(card.dataset.balance))}`;pickupAmount.min=Number(card.dataset.balance).toFixed(2);pickupAmount.value=Number(card.dataset.balance).toFixed(2);});
             renderProductPicker();
             renderIngredientPicker();
             updateDiscountMode();

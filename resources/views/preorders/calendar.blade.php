@@ -100,32 +100,32 @@
                         @forelse ($pickupOrders as $order)
                             <article class="preorder-alert-card {{ $order->pickup_at->isPast() ? 'is-overdue' : ($order->pickup_at->isToday() ? 'is-today' : '') }}">
                                 <div class="preorder-alert-head">
-                                    <div>
-                                        <strong>{{ $order->customer_name }}</strong>
-                                        <small>{{ $order->order_number }}</small>
+                                    <div class="preorder-alert-customer">
+                                        <strong><i class="fa fa-user-circle"></i> {{ $order->customer_name }}</strong>
+                                        <small><i class="fa fa-hashtag"></i> {{ $order->order_number }}</small>
                                     </div>
                                     <span class="label {{ $order->pickup_at->isPast() ? 'label-danger' : ($order->pickup_at->isToday() ? 'label-warning' : 'label-primary') }}">
                                         {{ $order->pickup_at->isPast() ? 'Terlambat' : ($order->pickup_at->isToday() ? 'Hari ini' : $order->pickup_at->format('d/m')) }}
                                     </span>
                                 </div>
                                 <div class="preorder-alert-meta">
-                                    <span><i class="fa fa-clock-o"></i> {{ $order->pickup_at->format('d/m/Y H:i') }}</span>
-                                    <span><i class="fa fa-phone"></i> {{ $order->customer_phone ?: 'Tidak ada nomor' }}</span>
-                                    <span><i class="fa fa-money"></i> Rp {{ number_format((float) $order->total, 0, ',', '.') }}</span>
-                                    <span><i class="fa fa-credit-card"></i> {{ $paymentStatusLabels[$order->payment_status] ?? $order->payment_status }} · sisa Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</span>
+                                    <span class="pickup-meta-time"><i class="fa fa-clock-o"></i> Jadwal: <b>{{ $order->pickup_at->format('d/m/Y H:i') }}</b></span>
+                                    <span class="pickup-meta-phone"><i class="fa fa-phone"></i> Telepon: <b>{{ $order->customer_phone ?: 'Tidak ada nomor' }}</b></span>
+                                    <span class="pickup-meta-total"><i class="fa fa-money"></i> Total: <b>Rp {{ number_format((float) $order->total, 0, ',', '.') }}</b></span>
+                                    <span class="pickup-meta-balance"><i class="fa fa-credit-card"></i> {{ $paymentStatusLabels[$order->payment_status] ?? $order->payment_status }} - sisa <b>Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</b></span>
                                 </div>
                                 <ul class="preorder-items-list">
                                     @if ($order->order_type === 'custom')
-                                        <li><strong>Custom:</strong> {{ $order->title }}</li>
-                                        <li>{{ $order->description }}</li>
-                                        <li><strong>Spesifikasi:</strong> {{ $order->specifications }}</li>
+                                        <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>Pesanan custom</b> {{ $order->title }}</span></li>
+                                        <li class="preorder-item-line"><i class="fa fa-align-left"></i><span>{{ $order->description }}</span></li>
+                                        <li class="preorder-item-line"><i class="fa fa-list-alt"></i><span><b>Spesifikasi</b> {{ $order->specifications }}</span></li>
                                     @endif
                                     @foreach ($order->items as $item)
-                                        <li>{{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</li>
+                                        <li class="preorder-item-line"><i class="fa fa-cube"></i><span>{{ $item->product_name }}</span><b class="preorder-item-quantity">x {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</b></li>
                                     @endforeach
                                 </ul>
-                                <span class="label {{ $order->status === 'ready' ? 'label-success' : ($order->status === 'confirmed' ? 'label-primary' : 'label-info') }}">
-                                    {{ $statusLabels[$order->status] ?? $order->status }}
+                                <span class="label {{ $order->status === 'ready' ? 'label-success' : ($order->status === 'confirmed' ? 'label-primary' : 'label-info') }} preorder-status-label">
+                                    <i class="fa {{ $order->status === 'ready' ? 'fa-check-circle' : ($order->status === 'confirmed' ? 'fa-thumbs-up' : 'fa-hourglass-half') }}"></i> {{ $statusLabels[$order->status] ?? $order->status }}
                                 </span>
                             </article>
                         @empty
@@ -166,7 +166,7 @@
                                             <small class="text-muted">Spesifikasi: {{ $order->specifications }}</small>
                                         @endif
                                         @foreach ($order->items as $item)
-                                            <div>{{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</div>
+                                            <div>{{ $item->product_name }} x {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</div>
                                         @endforeach
                                     </td>
                                     <td>Rp {{ number_format((float) $order->total, 0, ',', '.') }}</td>
@@ -177,6 +177,9 @@
                                     </td>
                                     <td>
                                         <div class="preorder-table-actions">
+                                            @if (in_array($order->status, ['reserved', 'confirmed', 'ready'], true))
+                                                <a class="btn btn-xs btn-warning" href="{{ route('preorders.edit', $order) }}"><i class="fa fa-pencil"></i> Edit</a>
+                                            @endif
                                             @if ($order->status === 'reserved')
                                                 <form method="POST" action="{{ route('preorders.status', $order) }}">
                                                     @csrf
@@ -200,7 +203,7 @@
                                                         <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
                                                     </select>
                                                     <input type="number" name="amount_received" class="form-control input-sm" min="{{ $order->balance_due }}" step="0.01" value="{{ $order->balance_due }}" aria-label="Jumlah pembayaran" required>
-                                                    <button class="btn btn-xs btn-primary" type="submit">{{ (float) $order->amount_paid > 0 ? 'Diambil &amp; dilunasi' : 'Diambil &amp; dibayar' }}</button>
+                                                    <button class="btn btn-xs btn-primary" type="submit"><i class="fa fa-check"></i> {{ (float) $order->amount_paid > 0 ? 'Diambil dan dilunasi' : 'Diambil dan dibayar' }}</button>
                                                 </form>
                                             @endif
                                             @if (in_array($order->status, ['reserved', 'confirmed', 'ready'], true))
@@ -381,9 +384,22 @@
         .preorder-alert-card.is-overdue { border-left:3px solid #dc2626; padding-left:10px; }
         .preorder-alert-card.is-today { border-left:3px solid #d97706; padding-left:10px; }
         .preorder-alert-head,.preorder-status-actions,.preorder-products-head,.preorder-total { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-        .preorder-alert-head small { display:block; margin-top:3px; color:#74857d; }
-        .preorder-alert-meta { display:grid; gap:4px; margin-top:8px; color:#5f7068; font-size:12px; }
-        .preorder-items-list { margin:8px 0; padding-left:18px; color:#52645c; font-size:12px; }
+        .preorder-alert-customer strong { display:block; color:#174b3b; font-size:14px; }
+        .preorder-alert-customer strong i { margin-right:4px; color:#07845f; }
+        .preorder-alert-head small { display:block; margin-top:4px; color:#72847a; font-size:11px; }
+        .preorder-alert-head small i { color:#0e7490; }
+        .preorder-alert-meta { display:grid; gap:6px; margin-top:10px; color:#40534a; font-size:12px; }
+        .preorder-alert-meta span { display:flex; align-items:center; gap:6px; }
+        .preorder-alert-meta i { width:15px; text-align:center; }
+        .pickup-meta-time i { color:#2563eb; }.pickup-meta-time b { color:#1d4ed8; }
+        .pickup-meta-phone i { color:#0891b2; }.pickup-meta-phone b { color:#0e7490; }
+        .pickup-meta-total i { color:#7c3aed; }.pickup-meta-total b { color:#6d28d9; }
+        .pickup-meta-balance i { color:#d97706; }.pickup-meta-balance b { color:#b45309; }
+        .preorder-items-list { display:grid; gap:5px; margin:10px 0; padding:0; color:#334a40; font-size:12px; list-style:none; }
+        .preorder-item-line { display:flex; align-items:flex-start; gap:7px; padding:6px 8px; border-radius:6px; background:#f1f8f4; }
+        .preorder-item-line>i { width:14px; padding-top:2px; color:#059669; text-align:center; }
+        .preorder-item-line>span { flex:1; }.preorder-item-quantity { padding:1px 6px; border-radius:10px; background:#d1fae5; color:#047857; white-space:nowrap; }
+        .preorder-status-label { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; }
         .preorder-table-actions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-width:190px; }
         .preorder-table-actions form { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0; }
         .preorder-pay-form select { width:110px; }

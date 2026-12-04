@@ -37,7 +37,7 @@
     <div class="meta-row"><strong>No. transaksi</strong><span>{{ $sale->invoice_number }}</span></div>
     <div class="meta-row"><strong>Tanggal</strong><span>{{ $sale->sale_date->format('d/m/Y H:i') }}</span></div>
     <div class="meta-row"><strong>Kasir</strong><span>{{ $sale->cashier?->name ?? '-' }}</span></div>
-    <div class="meta-row"><strong>Customer</strong><span>{{ $sale->customer?->name ?? 'Umum' }}</span></div>
+    <div class="meta-row"><strong>Customer</strong><span>{{ $sale->customer?->name ?? $preOrder?->customer_name ?? 'Umum' }}</span></div>
     <div class="meta-row"><strong>Pembayaran</strong><span>{{ strtoupper($sale->payment_method) }}</span></div>
     @if ($preOrder)<div class="meta-row"><strong>Pre-order</strong><span>{{ $preOrder->order_number }}</span></div>@endif
     @if ($preOrder?->order_type === 'custom')

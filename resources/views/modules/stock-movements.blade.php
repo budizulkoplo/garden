@@ -23,7 +23,7 @@
                                     'stock_out' => 'Stok keluar',
                                     'stock_opname' => 'Stok opname',
                                     'sale' => 'Penjualan',
-                                    'preorder_reservation' => 'Reservasi pre-order',
+                                    'preorder_reservation' => 'Pencadangan stok pre-order',
                                     'preorder_release' => 'Pengembalian pre-order',
                                 ];
                             @endphp

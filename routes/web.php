@@ -56,6 +56,8 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::get('/pre-order', [PosPreOrderController::class, 'index'])->name('preorders.index');
     Route::post('/pre-order/notifikasi/dibaca', [PosPreOrderController::class, 'markNotificationsRead'])->name('preorders.notifications.read');
     Route::post('/pre-order', [PosPreOrderController::class, 'store'])->name('preorders.store');
+    Route::get('/pre-order/{preOrder}/edit', [PosPreOrderController::class, 'edit'])->name('preorders.edit');
+    Route::put('/pre-order/{preOrder}', [PosPreOrderController::class, 'update'])->name('preorders.update');
     Route::post('/pre-order/{preOrder}/status', [PosPreOrderController::class, 'updateStatus'])->name('preorders.status');
     Route::get('/laporan', [ModuleController::class, 'reports'])->name('reports.index');
     Route::get('/laporan/penjualan', [PosController::class, 'reports'])->name('reports.sales');

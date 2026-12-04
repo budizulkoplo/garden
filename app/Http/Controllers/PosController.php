@@ -32,6 +32,7 @@ class PosController extends Controller
             'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
             'sales' => PosSale::query()->with(['customer', 'cashier'])->latest('sale_date')->limit(20)->get(),
+            'pickupOrders' => PosPreOrder::query()->with('items')->where('status', 'ready')->whereColumn('amount_paid', '<', 'total')->orderBy('pickup_at')->limit(100)->get(),
             'unit' => CompanyUnit::query()->findOrFail(session('company_unit_id')),
         ]);
     }
@@ -61,7 +62,7 @@ class PosController extends Controller
     public function editSale(PosSale $sale): View
     {
         if (PosPreOrder::query()->where('pos_sale_id', $sale->id)->exists()) {
-            throw ValidationException::withMessages(['sale' => 'Transaksi ini berasal dari pre-order. Kelola status dan pembayarannya melalui menu Reservasi.']);
+            throw ValidationException::withMessages(['sale' => 'Transaksi ini berasal dari pre-order. Kelola status dan pembayarannya melalui menu Pre-order.']);
         }
 
         return view('modules.pos-edit-sale', [

@@ -94,7 +94,7 @@
                     @empty
                         <li class="pickup-alert-empty"><i class="fa fa-check-circle"></i> Tidak ada pengambilan dalam 3 hari.</li>
                     @endforelse
-                    <li class="pickup-alert-menu-title">Perubahan reservasi</li>
+                    <li class="pickup-alert-menu-title">Perubahan pre-order</li>
                     @forelse ($orderChanges as $changedOrder)
                         <li>
                             <a class="pickup-alert-item is-warning" href="{{ route('preorders.index', ['month' => $changedOrder->pickup_at->month, 'year' => $changedOrder->pickup_at->year]) }}">
@@ -107,7 +107,7 @@
                             </a>
                         </li>
                     @empty
-                        <li class="pickup-alert-empty">Tidak ada perubahan reservasi baru.</li>
+                        <li class="pickup-alert-empty">Tidak ada perubahan pre-order baru.</li>
                     @endforelse
                     <li class="pickup-alert-footer"><a href="{{ route('preorders.index') }}">Lihat kalender pre-order <i class="fa fa-arrow-right"></i></a></li>
                 </ul>

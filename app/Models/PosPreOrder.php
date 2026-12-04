@@ -65,6 +65,11 @@ class PosPreOrder extends Model
         return $this->hasMany(PosPreOrderPayment::class, 'pos_preorder_id');
     }
 
+    public function audits(): HasMany
+    {
+        return $this->hasMany(PosPreOrderAudit::class, 'pos_preorder_id');
+    }
+
     public function getBalanceDueAttribute(): float
     {
         return max((float) $this->total - (float) $this->amount_paid, 0);

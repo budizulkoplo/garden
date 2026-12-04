@@ -23,7 +23,7 @@
                                 <td>{{ $sale->customer?->name ?? 'Umum' }}</td>
                                 <td>{{ $sale->cashier?->name ?? 'Kasir' }}</td>
                                 <td class="text-right">Rp {{ number_format((float) $sale->total, 0, ',', '.') }}</td>
-                                <td class="text-right"><a class="btn btn-xs btn-default" href="{{ route('pos.receipt', $sale) }}">Nota</a> <a class="btn btn-xs btn-success" href="{{ route('pos.receipt.pdf', $sale) }}">PDF</a> @if ($sale->preOrder)<a class="btn btn-xs btn-info" href="{{ route('preorders.index', ['month' => $sale->preOrder->pickup_at->month, 'year' => $sale->preOrder->pickup_at->year]) }}">Reservasi</a>@else<a class="btn btn-xs btn-primary" href="{{ route('pos.history.edit', $sale) }}">Ubah</a>@endif</td>
+                                <td class="text-right"><a class="btn btn-xs btn-default" href="{{ route('pos.receipt', $sale) }}">Nota</a> <a class="btn btn-xs btn-success" href="{{ route('pos.receipt.pdf', $sale) }}">PDF</a> @if ($sale->preOrder)<a class="btn btn-xs btn-info" href="{{ route('preorders.index', ['month' => $sale->preOrder->pickup_at->month, 'year' => $sale->preOrder->pickup_at->year]) }}">Pre-order</a>@else<a class="btn btn-xs btn-primary" href="{{ route('pos.history.edit', $sale) }}">Ubah</a>@endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="text-center text-muted">Tidak ada transaksi pada rentang tanggal ini.</td></tr>
