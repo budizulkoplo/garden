@@ -51,6 +51,7 @@
             'items' => [
                 ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'fa-th-large'],
                 ['label' => 'Kasir POS', 'route' => 'pos.index', 'icon' => 'fa-shopping-cart'],
+                ['label' => 'Riwayat Transaksi', 'route' => 'pos.history', 'icon' => 'fa-history'],
                 ['label' => 'Pre-order', 'route' => 'preorders.index', 'icon' => 'fa-calendar-check-o'],
             ],
         ],

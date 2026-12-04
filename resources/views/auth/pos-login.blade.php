@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" href="{{ asset('garden-ico.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') . '?v=' . filemtime(public_path('logo-garden.png')) }}">
     <title>Masuk | Garden System</title>
     <link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet">
     <style>
@@ -15,10 +15,7 @@
             place-items: center;
             padding: 24px;
             color: #17352b;
-            background:
-                radial-gradient(circle at 90% 8%, rgba(49, 125, 105, .12), transparent 25%),
-                radial-gradient(circle at 8% 92%, rgba(224, 183, 64, .08), transparent 22%),
-                linear-gradient(135deg, #f4f8f5 0%, #e8f2ed 100%);
+            background: #fff;
             font-family: "Open Sans", Arial, sans-serif;
         }
         .login-card {
@@ -27,8 +24,8 @@
             padding: 38px;
             border: 1px solid #e5eee9;
             border-radius: 22px;
-            background: linear-gradient(180deg, #fff 0%, #fbfefc 100%);
-            box-shadow: 0 24px 60px rgba(0, 30, 22, .14), 0 4px 12px rgba(0, 30, 22, .05);
+            background: #fff;
+            box-shadow: 0 18px 48px rgba(0, 30, 22, .10), 0 4px 12px rgba(0, 30, 22, .04);
             text-align: center;
             overflow: hidden;
         }
@@ -45,10 +42,9 @@
         .brand-mark {
             display: grid;
             place-items: center;
-            width: 68px;
-            height: 68px;
+            width: min(100%, 250px);
+            height: 120px;
             margin-bottom: 22px;
-            border-radius: 16px;
             object-fit: contain;
         }
         h1 { margin: 0 0 8px; font-size: 25px; font-weight: 800; color: #064e3b; }
@@ -93,18 +89,15 @@
             justify-content: center;
             gap: 10px;
             color: #08786d;
-            background:
-                radial-gradient(circle at 50% 40%, rgba(49, 125, 105, .07), transparent 25%),
-                radial-gradient(circle at 50% 42%, rgba(224, 183, 64, .06), transparent 14%),
-                linear-gradient(135deg, #f1f5f1 0%, #e8f1ec 100%);
+            background: #fff;
             font-weight: 700;
             overflow: hidden;
         }
         .initial-loading::before,
         .initial-loading::after { display: none; }
         .initial-loading img {
-            width: 120px;
-            height: 120px;
+            width: min(80vw, 320px);
+            height: min(80vw, 320px);
             object-fit: contain;
             padding: 0;
             border: 0;
@@ -125,11 +118,11 @@
 </head>
 <body>
     <div class="initial-loading" role="status" aria-live="polite">
-        <img src="{{ asset('garden-anim.gif') }}" alt="">
+        <img src="{{ asset('mg-anim.gif') }}" alt="">
         <span>Memuat Garden System...</span>
     </div>
     <main class="login-card">
-        <img class="brand-mark" src="{{ asset('garden-ico.png') }}" alt="Garden System">
+        <img class="brand-mark" src="{{ asset('logo-garden.png') }}" alt="Garden System">
         <h1>Garden System</h1>
         <p class="subtitle">Masuk untuk mengelola unit toko Anda.</p>
 

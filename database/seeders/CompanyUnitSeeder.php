@@ -16,16 +16,16 @@ class CompanyUnitSeeder extends Seeder
             ['code' => 'DAISY-CREATIVE'],
             ['name' => 'Daisy Creative', 'is_active' => true]
         );
-        if (! $daisy->logo_path) {
-            $daisy->forceFill(['logo_path' => 'da.jpeg'])->save();
+        if (! $daisy->logo_path || $daisy->logo_path === 'da.jpeg') {
+            $daisy->forceFill(['logo_path' => 'dk-trans.png'])->save();
         }
 
         $jungle = CompanyUnit::query()->firstOrCreate(
             ['code' => 'JUNGLE-AQUATIC'],
             ['name' => 'Jungle Aquatic', 'is_active' => true]
         );
-        if (! $jungle->logo_path) {
-            $jungle->forceFill(['logo_path' => 'ja.jpeg'])->save();
+        if (! $jungle->logo_path || $jungle->logo_path === 'ja.jpeg') {
+            $jungle->forceFill(['logo_path' => 'ja-trans.png'])->save();
         }
 
         $testPassword = env('APP_TEST_USER_PASSWORD');

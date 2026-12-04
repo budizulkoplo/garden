@@ -140,8 +140,8 @@
         .unit-card-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
         .unit-card { min-width:0; padding:18px; border:1px solid #e6eee9; border-radius:10px; background:#fff; box-shadow:0 3px 12px rgba(17,70,50,.05); }
         .unit-card-identity { justify-content:flex-start; min-width:0; }
-        .unit-logo-frame { display:flex; flex:0 0 64px; align-items:center; justify-content:center; width:64px; height:64px; overflow:hidden; border:1px solid #e5eee9; border-radius:10px; background:#f5fbf7; color:#087f5b; font-size:26px; }
-        .unit-logo-frame img { width:100%; height:100%; object-fit:contain; padding:5px; }
+        .unit-logo-frame { display:flex; flex:0 0 64px; align-items:center; justify-content:center; width:64px; height:64px; overflow:hidden; border:1px solid #e5eee9; border-radius:10px; background:linear-gradient(145deg,#fff 0%,#edf7f1 100%); color:#087f5b; font-size:26px; }
+        .unit-logo-frame img { width:100%; height:100%; object-fit:contain; padding:3px; filter:drop-shadow(0 2px 3px rgba(16,74,57,.16)); }
         .unit-card-name { min-width:0; }
         .unit-card-name h4 { margin:0 0 5px; overflow-wrap:anywhere; color:#164e3b; font-weight:700; }
         .unit-card-meta { margin:16px 0 12px; }

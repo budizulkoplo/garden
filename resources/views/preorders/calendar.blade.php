@@ -212,6 +212,7 @@
                                             @endif
                                             @if ($order->pos_sale_id)
                                                 <a class="btn btn-xs btn-default" href="{{ route('pos.receipt', $order->pos_sale_id) }}">Nota</a>
+                                                <a class="btn btn-xs btn-success" href="{{ route('pos.receipt.pdf', $order->pos_sale_id) }}">PDF</a>
                                             @endif
                                         </div>
                                     </td>
@@ -302,7 +303,12 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="preorderDiscount">Diskon (Rp)</label>
+                        <label for="preorderDiscountType">Jenis diskon</label>
+                        <select name="discount_type" id="preorderDiscountType" class="form-control">
+                            <option value="amount">Nominal (Rp)</option>
+                            <option value="percent">Persentase (%)</option>
+                        </select>
+                        <label for="preorderDiscount" id="preorderDiscountLabel" class="m-t-xs">Diskon (Rp)</label>
                         <input type="number" name="discount" id="preorderDiscount" class="form-control" min="0" step="0.01" value="0">
                     </div>
                     <div class="preorder-total">
@@ -562,7 +568,20 @@
                         subtotal += (product?.price || 0) * quantity;
                     });
                 }
-                const discount = Math.min(Number(document.getElementById('preorderDiscount').value || 0), subtotal);
+                const discountInput = document.getElementById('preorderDiscount');
+                const discountValue = Number(discountInput.value || 0);
+                const discountType = document.getElementById('preorderDiscountType').value;
+                const isCustomOrder = preorderTypeInput.value === 'custom';
+                const maxDiscountValue = discountType === 'percent'
+                    ? (isCustomOrder && subtotal > 0 ? Math.max(Math.floor(((subtotal - 0.01) / subtotal) * 10000) / 100, 0) : 100)
+                    : (isCustomOrder ? Math.max(subtotal - 0.01, 0) : subtotal);
+                discountInput.max = maxDiscountValue.toFixed(2);
+                discountInput.setCustomValidity(discountValue > maxDiscountValue
+                    ? (isCustomOrder ? 'Diskon harus lebih kecil dari subtotal.' : 'Diskon tidak boleh melebihi subtotal.')
+                    : '');
+                const discount = discountType === 'percent'
+                    ? subtotal * Math.min(discountValue, 100) / 100
+                    : Math.min(discountValue, subtotal);
                 const total = Math.max(subtotal - discount, 0);
                 const downPaymentInput = document.getElementById('preorderDownPayment');
                 const downPayment = Number(downPaymentInput.value || 0);
@@ -776,6 +795,12 @@
                 renderProductPicker();
             });
             document.getElementById('preorderDiscount').addEventListener('input', recalculateTotal);
+            document.getElementById('preorderDiscountType').addEventListener('change', function () {
+                const isPercent = this.value === 'percent';
+                document.getElementById('preorderDiscountLabel').textContent = isPercent ? 'Diskon (%)' : 'Diskon (Rp)';
+                document.getElementById('preorderDiscount').max = isPercent ? '100' : '';
+                recalculateTotal();
+            });
             document.getElementById('preorderDownPayment').addEventListener('input', recalculateTotal);
             document.getElementById('preorderEstimatedPrice').addEventListener('input', recalculateTotal);
             document.getElementById('closePreOrder').addEventListener('click', closeModal);

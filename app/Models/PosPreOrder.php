@@ -28,6 +28,8 @@ class PosPreOrder extends Model
         'status',
         'subtotal',
         'discount',
+        'discount_type',
+        'discount_value',
         'total',
         'amount_paid',
         'payment_status',

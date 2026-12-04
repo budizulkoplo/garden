@@ -20,6 +20,11 @@
         ->orderBy('pickup_at')
         ->limit(8)
         ->get();
+    $notificationSeenAt = Session::get('preorder_notifications_seen_at', today()->toDateTimeString());
+    $orderChangesQuery = PosPreOrder::query()->where('updated_at', '>', $notificationSeenAt);
+    $orderChangeCount = (clone $orderChangesQuery)->count();
+    $orderChanges = $orderChangesQuery->latest('updated_at')->limit(8)->get();
+    $notificationCount = $pickupAlertCount + $orderChangeCount;
 @endphp
 
 <div class="row border-bottom">
@@ -30,16 +35,8 @@
                 @if ($activeCompanyUnit?->logo_url)
                     <img src="{{ $activeCompanyUnit->logo_url }}" alt="{{ $activeCompanyUnit->name }} logo">
                 @else
-                    <img src="{{ asset('garden-ico.png') }}" alt="Garden System">
+                    <img src="{{ asset('logo-garden.png') }}" alt="Garden System">
                 @endif
-                <span class="garden-system-brand-copy">
-                    @if ($activeCompanyUnit)
-                        <strong>{{ $activeCompanyUnit->name }}</strong>
-                        <small>Garden System</small>
-                    @else
-                        <strong>Garden System</strong>
-                    @endif
-                </span>
             </a>
         </div>
         <ul class="nav navbar-top-links navbar-right">
@@ -60,11 +57,11 @@
                 <li><span class="active-unit-label">{{ $activeCompanyUnit->name }}</span></li>
             @endif
             <li class="dropdown pickup-alert-dropdown">
-                <a href="#" class="dropdown-toggle pickup-alert-trigger" data-toggle="dropdown" aria-label="Notifikasi jadwal pengambilan" aria-expanded="false">
+                <a href="#" class="dropdown-toggle pickup-alert-trigger" data-toggle="dropdown" aria-label="Notifikasi pesanan" aria-expanded="false" data-read-order-notifications data-read-url="{{ route('preorders.notifications.read') }}" data-csrf-token="{{ csrf_token() }}">
                     <i class="fa fa-bell" aria-hidden="true"></i>
-                    <span class="pickup-alert-label">Pengambilan</span>
-                    @if ($pickupAlertCount > 0)
-                        <span class="pickup-alert-count">{{ $pickupAlertCount > 8 ? '8+' : $pickupAlertCount }}</span>
+                    <span class="pickup-alert-label">Notifikasi</span>
+                    @if ($notificationCount > 0)
+                        <span class="pickup-alert-count">{{ $notificationCount > 8 ? '8+' : $notificationCount }}</span>
                     @endif
                 </a>
                 <ul class="dropdown-menu dropdown-menu-right pickup-alert-menu">
@@ -97,6 +94,21 @@
                     @empty
                         <li class="pickup-alert-empty"><i class="fa fa-check-circle"></i> Tidak ada pengambilan dalam 3 hari.</li>
                     @endforelse
+                    <li class="pickup-alert-menu-title">Perubahan reservasi</li>
+                    @forelse ($orderChanges as $changedOrder)
+                        <li>
+                            <a class="pickup-alert-item is-warning" href="{{ route('preorders.index', ['month' => $changedOrder->pickup_at->month, 'year' => $changedOrder->pickup_at->year]) }}">
+                                <span class="pickup-alert-icon"><i class="fa fa-refresh"></i></span>
+                                <span class="pickup-alert-copy">
+                                    <strong>{{ $changedOrder->order_type === 'custom' ? $changedOrder->title : $changedOrder->customer_name }}</strong>
+                                    <small>{{ $changedOrder->order_number }} Â· {{ ucfirst($changedOrder->status) }} · {{ $changedOrder->updated_at->format('d/m H:i') }}</small>
+                                </span>
+                                <span class="pickup-alert-badge">Update</span>
+                            </a>
+                        </li>
+                    @empty
+                        <li class="pickup-alert-empty">Tidak ada perubahan reservasi baru.</li>
+                    @endforelse
                     <li class="pickup-alert-footer"><a href="{{ route('preorders.index') }}">Lihat kalender pre-order <i class="fa fa-arrow-right"></i></a></li>
                 </ul>
             </li>
@@ -109,6 +121,22 @@
     </nav>
 </div>
 
+<script>
+    document.addEventListener('click', function (event) {
+        const trigger = event.target instanceof Element ? event.target.closest('[data-read-order-notifications]') : null;
+        if (!trigger) return;
+
+        fetch(trigger.dataset.readUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRF-TOKEN': trigger.dataset.csrfToken,
+                'Accept': 'application/json',
+            },
+        }).then(() => trigger.querySelector('.pickup-alert-count')?.remove()).catch(() => {});
+    });
+</script>
+
 <style>
     .garden-system-brand {
         display: inline-flex;
@@ -116,7 +144,7 @@
         gap: 8px;
         height: 60px;
         padding: 5px 12px;
-        color: #ecfdf5;
+        color: #164e3b;
         font-size: 14px;
         font-weight: 700;
         line-height: 1.2;
@@ -125,35 +153,14 @@
 
     .garden-system-brand:hover,
     .garden-system-brand:focus {
-        color: #d1fae5;
-    }
-
-    .garden-system-brand-copy {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-    }
-
-    .garden-system-brand-copy strong {
-        overflow: hidden;
-        font-size: 16px;
-        font-weight: 700;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .garden-system-brand-copy small {
-        color: #b7d8ca;
-        font-size: 10px;
-        font-weight: 500;
-        line-height: 1.1;
+        color: #087f5b;
     }
 
     .garden-system-brand img {
-        width: 42px;
-        height: 42px;
+        width: 56px;
+        height: 50px;
         object-fit: contain;
+        filter: drop-shadow(0 2px 4px rgba(16, 74, 57, .18));
     }
 
     .pickup-alert-trigger { display:flex !important; align-items:center; gap:7px; }
@@ -183,15 +190,6 @@
         .garden-system-brand img {
             width: 36px;
             height: 36px;
-        }
-
-        .garden-system-brand-copy small {
-            display: none;
-        }
-
-        .garden-system-brand-copy strong {
-            max-width: 145px;
-            font-size: 14px;
         }
 
         .pickup-alert-label { display:none; }

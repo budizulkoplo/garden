@@ -23,6 +23,13 @@ use Illuminate\View\View;
 
 class PosPreOrderController extends Controller
 {
+    public function markNotificationsRead(Request $request)
+    {
+        $request->session()->put('preorder_notifications_seen_at', now()->toDateTimeString());
+
+        return response()->noContent();
+    }
+
     public function index(Request $request): View
     {
         $month = max(1, min(12, $request->integer('month', now()->month)));
@@ -106,6 +113,7 @@ class PosPreOrderController extends Controller
             'customer_phone' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:50'],
             'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
             'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', 'in:cash,transfer,card,qris,ewallet'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -231,7 +239,14 @@ class PosPreOrderController extends Controller
                 ];
             }
 
-            $discount = (float) ($validated['discount'] ?? 0);
+            $discountType = $validated['discount_type'] ?? 'amount';
+            $discountValue = (float) ($validated['discount'] ?? 0);
+            if ($discountType === 'percent' && $discountValue > 100) {
+                throw ValidationException::withMessages(['discount' => 'Diskon persen tidak boleh lebih dari 100%.']);
+            }
+            $discount = $discountType === 'percent'
+                ? round($subtotal * $discountValue / 100, 2)
+                : $discountValue;
             if ($discount > $subtotal) {
                 throw ValidationException::withMessages([
                     'discount' => 'Diskon tidak boleh melebihi subtotal.',
@@ -259,6 +274,8 @@ class PosPreOrderController extends Controller
                 'status' => 'reserved',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
                 'total' => $total,
                 'amount_paid' => $downPayment,
                 'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
@@ -350,13 +367,21 @@ class PosPreOrderController extends Controller
             'custom_specifications' => ['required', 'string', 'max:5000'],
             'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
             'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $subtotal = (float) $validated['estimated_price'];
-        $discount = (float) ($validated['discount'] ?? 0);
+        $discountType = $validated['discount_type'] ?? 'amount';
+        $discountValue = (float) ($validated['discount'] ?? 0);
+        if ($discountType === 'percent' && $discountValue > 100) {
+            throw ValidationException::withMessages(['discount' => 'Diskon persen tidak boleh lebih dari 100%.']);
+        }
+        $discount = $discountType === 'percent'
+            ? round($subtotal * $discountValue / 100, 2)
+            : $discountValue;
         if ($discount >= $subtotal) {
             throw ValidationException::withMessages(['discount' => 'Diskon harus lebih kecil dari estimasi harga.']);
         }
@@ -370,7 +395,7 @@ class PosPreOrderController extends Controller
         }
 
         $pickupAt = Carbon::parse($validated['pickup_at']);
-        DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $subtotal, $discount, $total, $downPayment): void {
+        DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $subtotal, $discount, $discountType, $discountValue, $total, $downPayment): void {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
             $customer = $validated['customer_mode'] === 'existing'
                 ? Customer::query()->where('is_active', true)->findOrFail((int) $validated['customer_id'])
@@ -395,6 +420,8 @@ class PosPreOrderController extends Controller
                 'status' => 'reserved',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
                 'total' => $total,
                 'amount_paid' => $downPayment,
                 'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
@@ -514,6 +541,8 @@ class PosPreOrderController extends Controller
                     'sale_date' => now(),
                     'subtotal' => $order->subtotal,
                     'discount' => $order->discount,
+                    'discount_type' => $order->discount_type,
+                    'discount_value' => $order->discount_value,
                     'total' => $order->total,
                     'amount_received' => $amountReceived,
                     'change_amount' => max($amountReceived - $balanceDue, 0),

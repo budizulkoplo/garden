@@ -19,6 +19,8 @@ class PosSale extends Model
         'sale_date',
         'subtotal',
         'discount',
+        'discount_type',
+        'discount_value',
         'total',
         'amount_received',
         'change_amount',
@@ -49,5 +51,15 @@ class PosSale extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PosSaleItem::class);
+    }
+
+    public function preOrder(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(PosPreOrder::class, 'pos_sale_id');
+    }
+
+    public function audits(): HasMany
+    {
+        return $this->hasMany(PosSaleAudit::class, 'pos_sale_id')->latest();
     }
 }

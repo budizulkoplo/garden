@@ -32,8 +32,14 @@ class CompanyUnit extends Model
             return null;
         }
 
-        return str_starts_with($this->logo_path, 'company-units/')
-            ? asset('storage/' . $this->logo_path)
-            : asset($this->logo_path);
+        $logoPath = match ($this->logo_path) {
+            'da.jpeg' => 'dk-trans.png',
+            'ja.jpeg' => 'ja-trans.png',
+            default => $this->logo_path,
+        };
+
+        return str_starts_with($logoPath, 'company-units/')
+            ? asset('storage/' . $logoPath)
+            : asset($logoPath);
     }
 }

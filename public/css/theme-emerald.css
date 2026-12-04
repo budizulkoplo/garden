@@ -105,8 +105,8 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
 }
 
 .row.border-bottom > .navbar-static-top {
-    background: var(--emerald-900);
-    border-bottom: 0;
+    background: #ffffff;
+    border-bottom: 1px solid #e5eee9;
     min-height: 60px;
 }
 
@@ -124,7 +124,7 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
 .row.border-bottom .navbar-top-links > li > a,
 .row.border-bottom .navbar-top-links > li > a:hover,
 .row.border-bottom .navbar-top-links > li > a:focus {
-    color: #ecfdf5;
+    color: #315b4a;
 }
 
 .row.border-bottom .minimalize-styl-2 {
@@ -138,9 +138,9 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
 .unit-switch-form .form-control {
     min-width: 180px;
     height: 34px;
-    color: #ecfdf5;
-    background: rgba(255, 255, 255, .1);
-    border-color: rgba(209, 250, 229, .25);
+    color: #234b3b;
+    background: #f8fbf9;
+    border-color: #dce9e2;
 }
 
 .unit-switch-form .form-control option {
@@ -156,7 +156,7 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
 .active-unit-label {
     display: inline-block;
     padding: 17px 10px;
-    color: #d1fae5;
+    color: #315b4a;
     font-weight: 600;
 }
 
@@ -381,7 +381,7 @@ body.mini-navbar .navbar-static-side .nav > li.active {
     }
 
     .row.border-bottom > .navbar-static-top {
-        background: var(--emerald-900);
+        background: #ffffff;
     }
 
     .row.border-bottom .navbar-header {

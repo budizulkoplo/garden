@@ -48,8 +48,13 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/riwayat-transaksi', [PosController::class, 'history'])->name('pos.history');
+    Route::get('/riwayat-transaksi/{sale}/edit', [PosController::class, 'editSale'])->name('pos.history.edit');
+    Route::put('/riwayat-transaksi/{sale}', [PosController::class, 'updateSale'])->name('pos.history.update');
     Route::get('/pos/{sale}/nota', [PosController::class, 'receipt'])->name('pos.receipt');
+    Route::get('/pos/{sale}/nota/pdf', [PosController::class, 'receiptPdf'])->name('pos.receipt.pdf');
     Route::get('/pre-order', [PosPreOrderController::class, 'index'])->name('preorders.index');
+    Route::post('/pre-order/notifikasi/dibaca', [PosPreOrderController::class, 'markNotificationsRead'])->name('preorders.notifications.read');
     Route::post('/pre-order', [PosPreOrderController::class, 'store'])->name('preorders.store');
     Route::post('/pre-order/{preOrder}/status', [PosPreOrderController::class, 'updateStatus'])->name('preorders.status');
     Route::get('/laporan', [ModuleController::class, 'reports'])->name('reports.index');

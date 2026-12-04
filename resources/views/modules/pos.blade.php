@@ -135,7 +135,12 @@
                                     </select>
                                 </div>
                                 <div class="col-md-6 form-group" id="discountGroup">
-                                    <label for="discount">Diskon (Rp)</label>
+                                    <label for="discount">Jenis diskon</label>
+                                    <select name="discount_type" id="discountType" class="form-control">
+                                        <option value="amount">Nominal (Rp)</option>
+                                        <option value="percent">Persentase (%)</option>
+                                    </select>
+                                    <label for="discount" id="discountValueLabel" class="m-t-xs">Diskon (Rp)</label>
                                     <input name="discount" id="discount" type="number" min="0" step="0.01" value="0" class="form-control">
                                 </div>
                                 <div class="col-md-6 form-group" id="cashReceivedGroup">
@@ -293,6 +298,8 @@
             const totalTitle = document.getElementById('posTotalLabel');
             const submitButton = document.getElementById('submitSale');
             const discountInput = document.getElementById('discount');
+            const discountType = document.getElementById('discountType');
+            const discountValueLabel = document.getElementById('discountValueLabel');
             const receivedInput = document.getElementById('amountReceived');
             const receivedGroup = document.getElementById('cashReceivedGroup');
             const paymentMethod = document.getElementById('paymentMethod');
@@ -429,7 +436,7 @@
                     if (!item) return;
 
                     const lineTotal = item.price * quantity;
-                    subtotal += lineTotal;
+                    subtotal += Math.round(lineTotal * 100) / 100;
                     const row = document.createElement('tr');
                     const nameCell = row.insertCell();
                     nameCell.textContent = item.name;
@@ -509,14 +516,29 @@
                     cartBody.appendChild(row);
                 }
 
-                const discount = Math.min(Number(discountInput.value) || 0, subtotal);
-                const total = Math.max(subtotal - discount, 0);
+                const discountValue = Number(discountInput.value) || 0;
+                const discount = discountType.value === 'percent'
+                    ? subtotal * Math.min(discountValue, 100) / 100
+                    : Math.min(discountValue, subtotal);
+                const total = Math.max(Math.round((subtotal - discount) * 100) / 100, 0);
+                discountInput.max = discountType.value === 'percent' ? '100' : subtotal.toFixed(2);
                 totalTitle.textContent = 'Total pembayaran';
                 totalLabel.textContent = formatMoney(total);
                 submitButton.disabled = cart.size === 0;
+                receivedInput.min = total.toFixed(2);
                 if (paymentMethod.value !== 'cash') {
                     receivedInput.value = total.toFixed(2);
                 }
+                updateReceivedValidity();
+            }
+
+            function updateReceivedValidity() {
+                const minimumPayment = Number(receivedInput.min || 0);
+                const amountReceived = Number(receivedInput.value || 0);
+                const needsCashPayment = paymentMethod.value === 'cash' && !receivedGroup.hidden && !receivedInput.disabled;
+                receivedInput.setCustomValidity(needsCashPayment && amountReceived < minimumPayment
+                    ? `Uang diterima harus minimal ${formatMoney(minimumPayment)}.`
+                    : '');
             }
 
             function addItem(type, itemId = null) {
@@ -605,7 +627,16 @@
                 document.getElementById('customSpecifications').value = '';
                 renderCart();
             });
+            const updateDiscountMode = () => {
+                const isPercent = discountType.value === 'percent';
+                discountValueLabel.textContent = isPercent ? 'Diskon (%)' : 'Diskon (Rp)';
+                discountInput.max = isPercent ? '100' : '';
+                discountInput.step = isPercent ? '0.01' : '0.01';
+                renderCart();
+            };
             discountInput.addEventListener('input', renderCart);
+            discountType.addEventListener('change', updateDiscountMode);
+            receivedInput.addEventListener('input', updateReceivedValidity);
             paymentMethod.addEventListener('change', setMode);
             form.addEventListener('submit', function (event) {
                 if (cart.size === 0 || (customerModeInput.value === 'existing' && !customerIdInput.value)) {
@@ -615,6 +646,7 @@
             });
             renderProductPicker();
             renderIngredientPicker();
+            updateDiscountMode();
             setMode();
         }());
     </script>

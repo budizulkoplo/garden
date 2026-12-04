@@ -3,13 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="{{ asset('garden-ico.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') . '?v=' . filemtime(public_path('logo-garden.png')) }}">
     <title>Garden System - @yield('title')</title>
 
     <style>
-        .garden-loading { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: rgba(255,255,255,.88); color: #087f5b; font-weight: 600; }
+        .garden-loading { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: #fff; color: #087f5b; font-weight: 600; }
         .garden-loading.is-visible { display: flex; }
-        .garden-loading img { display: block; width: 112px; height: 112px; object-fit: contain; }
+        .garden-loading img { display: block; width: 320px; height: 320px; object-fit: contain; }
     </style>
 
     <link rel="stylesheet" href="{!! asset('css/vendor.css') !!}" />
@@ -24,7 +24,7 @@
 <body>
 
   <div id="gardenLoading" class="garden-loading" role="status" aria-live="polite" aria-hidden="true">
-      <img src="{{ asset('garden-anim.gif') }}" alt="">
+      <img src="{{ asset('mg-anim.gif') }}" alt="">
       <span>Memuat data...</span>
   </div>
 
@@ -80,6 +80,39 @@
         window.addEventListener('pageshow', function () {
             loading.classList.remove('is-visible');
             loading.setAttribute('aria-hidden', 'true');
+        });
+    }());
+
+    (function () {
+        const edits = new WeakMap();
+        const dispatchInput = (input) => input.dispatchEvent(new Event('input', { bubbles: true }));
+
+        document.addEventListener('focusin', function (event) {
+            const input = event.target;
+            if (!(input instanceof HTMLInputElement) || input.type !== 'number' || input.value === '') return;
+
+            edits.set(input, { previousValue: input.value, changed: false });
+            input.value = '';
+            dispatchInput(input);
+        });
+
+        document.addEventListener('input', function (event) {
+            const input = event.target;
+            const edit = input instanceof HTMLInputElement ? edits.get(input) : null;
+            if (edit && input.value !== '') edit.changed = true;
+        });
+
+        document.addEventListener('focusout', function (event) {
+            const input = event.target;
+            if (!(input instanceof HTMLInputElement)) return;
+            const edit = edits.get(input);
+            if (!edit) return;
+
+            if (!edit.changed && input.value === '') {
+                input.value = edit.previousValue;
+                dispatchInput(input);
+            }
+            edits.delete(input);
         });
     }());
 

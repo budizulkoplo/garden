@@ -8,6 +8,8 @@ use App\Models\Ingredient;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\PosSale;
+use App\Models\PosSaleAudit;
+use App\Models\PosSaleItem;
 use App\Models\PosPreOrder;
 use App\Models\PosPreOrderPayment;
 use App\Models\Product;
@@ -34,6 +36,289 @@ class PosController extends Controller
         ]);
     }
 
+    public function history(Request $request): View
+    {
+        $validated = $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+        $salesQuery = PosSale::query()->with(['customer', 'cashier', 'preOrder'])->latest('sale_date');
+        if (! empty($validated['date_from'])) {
+            $salesQuery->whereDate('sale_date', '>=', $validated['date_from']);
+        }
+        if (! empty($validated['date_to'])) {
+            $salesQuery->whereDate('sale_date', '<=', $validated['date_to']);
+        }
+
+        return view('modules.pos-history', [
+            'pageTitle' => 'Riwayat Transaksi',
+            'sales' => $salesQuery->paginate(20)->withQueryString(),
+            'dateFrom' => $validated['date_from'] ?? '',
+            'dateTo' => $validated['date_to'] ?? '',
+        ]);
+    }
+
+    public function editSale(PosSale $sale): View
+    {
+        if (PosPreOrder::query()->where('pos_sale_id', $sale->id)->exists()) {
+            throw ValidationException::withMessages(['sale' => 'Transaksi ini berasal dari pre-order. Kelola status dan pembayarannya melalui menu Reservasi.']);
+        }
+
+        return view('modules.pos-edit-sale', [
+            'pageTitle' => 'Ubah Transaksi',
+            'sale' => $sale->load(['items', 'customer', 'audits.user']),
+            'customers' => Customer::query()->orderBy('name')->get(),
+            'products' => Product::query()->with('ingredients')->where('is_active', true)->orderBy('name')->get(),
+            'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function updateSale(Request $request, PosSale $sale): RedirectResponse
+    {
+        if (PosPreOrder::query()->where('pos_sale_id', $sale->id)->exists()) {
+            throw ValidationException::withMessages(['sale' => 'Transaksi pre-order tidak dapat diubah dari riwayat kasir.']);
+        }
+
+        $validated = $request->validate([
+            'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.type' => ['required', Rule::in(['product', 'ingredient', 'custom'])],
+            'items.*.product_id' => ['nullable', 'integer', 'required_if:items.*.type,product'],
+            'items.*.ingredient_id' => ['nullable', 'integer', 'required_if:items.*.type,ingredient'],
+            'items.*.custom_title' => ['nullable', 'string', 'max:255', 'required_if:items.*.type,custom'],
+            'items.*.custom_description' => ['nullable', 'string', 'max:5000'],
+            'items.*.unit_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
+            'discount_type' => ['required', Rule::in(['amount', 'percent'])],
+            'discount' => ['required', 'numeric', 'min:0'],
+            'payment_method' => ['required', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
+            'amount_received' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if ($validated['customer_id'] ?? null) {
+            $customerExists = Customer::query()->whereKey($validated['customer_id'])->exists();
+            if (! $customerExists) {
+                throw ValidationException::withMessages(['customer_id' => 'Customer tidak tersedia pada unit toko ini.']);
+            }
+        }
+
+        DB::transaction(function () use ($sale, $validated, $request): void {
+            $sale = PosSale::query()->with(['items', 'customer'])->lockForUpdate()->findOrFail($sale->id);
+            if (PosPreOrder::query()->where('pos_sale_id', $sale->id)->exists()) {
+                throw ValidationException::withMessages(['sale' => 'Transaksi pre-order tidak dapat diubah dari riwayat kasir.']);
+            }
+
+            $productQuantities = collect($validated['items'])
+                ->where('type', 'product')
+                ->groupBy(fn (array $item) => (int) $item['product_id'])
+                ->map(fn (Collection $lines) => $lines->sum(fn (array $line) => (float) $line['quantity']));
+            $directIngredientQuantities = collect($validated['items'])
+                ->where('type', 'ingredient')
+                ->groupBy(fn (array $item) => (int) $item['ingredient_id'])
+                ->map(fn (Collection $lines) => $lines->sum(fn (array $line) => (float) $line['quantity']));
+
+            $oldProductMovements = InventoryMovement::query()->where('pos_sale_id', $sale->id)->lockForUpdate()->get();
+            $oldIngredientMovements = IngredientStockMovement::query()->where('pos_sale_id', $sale->id)->lockForUpdate()->get();
+            $oldProductNet = $oldProductMovements->groupBy('product_id')->map(fn (Collection $moves) => $moves->sum(fn ($move) => (float) $move->quantity));
+            $oldIngredientNet = $oldIngredientMovements->groupBy('ingredient_id')->map(fn (Collection $moves) => $moves->sum(fn ($move) => (float) $move->quantity));
+
+            $productIds = $productQuantities->keys()->merge($oldProductNet->keys())->map(fn ($id) => (int) $id)->unique()->values();
+            $products = $productIds->isEmpty()
+                ? collect()
+                : Product::query()->with('ingredients')->whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($products->count() !== $productQuantities->count() + $oldProductNet->keys()->diff($productQuantities->keys())->count()) {
+                throw ValidationException::withMessages(['items' => 'Ada produk transaksi yang sudah tidak tersedia.']);
+            }
+
+            $recipeIngredientIds = $products->flatMap(fn (Product $product) => $product->ingredients->pluck('id'));
+            $ingredientIds = $directIngredientQuantities->keys()
+                ->merge($oldIngredientNet->keys())
+                ->merge($recipeIngredientIds)
+                ->map(fn ($id) => (int) $id)->unique()->values();
+            $ingredients = $ingredientIds->isEmpty()
+                ? collect()
+                : Ingredient::query()->whereIn('id', $ingredientIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($ingredients->count() !== $ingredientIds->count()) {
+                throw ValidationException::withMessages(['items' => 'Ada bahan baku transaksi yang sudah tidak tersedia.']);
+            }
+
+            $ingredientUsage = [];
+            foreach ($directIngredientQuantities as $ingredientId => $quantity) {
+                $ingredientUsage[(int) $ingredientId] = ($ingredientUsage[(int) $ingredientId] ?? 0) + (float) $quantity;
+            }
+            foreach ($productQuantities as $productId => $quantity) {
+                $product = $products->get((int) $productId);
+                foreach ($product->ingredients as $recipeIngredient) {
+                    $ingredientUsage[$recipeIngredient->id] = ($ingredientUsage[$recipeIngredient->id] ?? 0)
+                        + (float) $recipeIngredient->pivot->quantity * (float) $quantity;
+                }
+            }
+
+            $desiredProductUsage = [];
+            foreach ($productQuantities as $productId => $quantity) {
+                $product = $products->get((int) $productId);
+                if ($product->track_stock && $product->ingredients->isEmpty()) {
+                    $desiredProductUsage[(int) $productId] = (float) $quantity;
+                }
+            }
+            foreach ($desiredProductUsage as $productId => $quantity) {
+                $availableBeforeSale = (float) $products->get($productId)->stock - (float) ($oldProductNet[$productId] ?? 0);
+                if ($quantity > $availableBeforeSale) {
+                    throw ValidationException::withMessages(['items' => "Stok {$products->get($productId)->name} tidak mencukupi untuk perubahan ini."]);
+                }
+            }
+            foreach ($ingredientUsage as $ingredientId => $quantity) {
+                $ingredient = $ingredients->get((int) $ingredientId);
+                $availableBeforeSale = (float) $ingredient->stock - (float) ($oldIngredientNet[$ingredientId] ?? 0);
+                if ($quantity > $availableBeforeSale) {
+                    throw ValidationException::withMessages(['items' => "Stok bahan baku {$ingredient->name} tidak mencukupi untuk perubahan ini."]);
+                }
+            }
+
+            $newLines = [];
+            foreach ($validated['items'] as $index => $input) {
+                $type = $input['type'];
+                $quantity = (float) $input['quantity'];
+                $unitPrice = (float) $input['unit_price'];
+                if ($type === 'product') {
+                    $item = $products->get((int) $input['product_id']);
+                    if (! $item) throw ValidationException::withMessages(["items.{$index}.product_id" => 'Produk tidak tersedia pada unit toko ini.']);
+                    $unitCost = $item->ingredients->isEmpty()
+                        ? (float) $item->cost_price
+                        : $item->ingredients->sum(fn ($recipeIngredient) => (float) $ingredients->get($recipeIngredient->id)->unit_cost * (float) $recipeIngredient->pivot->quantity);
+                    $newLines[] = ['type' => $type, 'item' => $item, 'name' => $item->name, 'sku' => $item->sku, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'unit_cost' => $unitCost, 'subtotal' => round($unitPrice * $quantity, 2), 'description' => null];
+                } elseif ($type === 'ingredient') {
+                    $item = $ingredients->get((int) $input['ingredient_id']);
+                    if (! $item) throw ValidationException::withMessages(["items.{$index}.ingredient_id" => 'Bahan baku tidak tersedia pada unit toko ini.']);
+                    $newLines[] = ['type' => $type, 'item' => $item, 'name' => $item->name, 'sku' => $item->code, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'unit_cost' => (float) $item->unit_cost, 'subtotal' => round($unitPrice * $quantity, 2), 'description' => null];
+                } else {
+                    $description = trim((string) ($input['custom_description'] ?? ''));
+                    $newLines[] = ['type' => $type, 'item' => null, 'name' => trim($input['custom_title']), 'sku' => 'CUSTOM', 'quantity' => $quantity, 'unit_price' => $unitPrice, 'unit_cost' => 0, 'subtotal' => round($unitPrice * $quantity, 2), 'description' => $description !== '' ? $description : null];
+                }
+            }
+
+            $subtotal = round(array_sum(array_column($newLines, 'subtotal')), 2);
+            $discountType = $validated['discount_type'];
+            $discountValue = (float) $validated['discount'];
+            if ($discountType === 'percent' && $discountValue > 100) {
+                throw ValidationException::withMessages(['discount' => 'Diskon persen tidak boleh lebih dari 100%.']);
+            }
+            $discount = $discountType === 'percent' ? round($subtotal * $discountValue / 100, 2) : $discountValue;
+            if ($discount > $subtotal) throw ValidationException::withMessages(['discount' => 'Diskon tidak boleh melebihi subtotal transaksi.']);
+            $total = round($subtotal - $discount, 2);
+            $amountReceived = $validated['payment_method'] === 'cash' ? (float) ($validated['amount_received'] ?? 0) : $total;
+            if ($amountReceived < $total) throw ValidationException::withMessages(['amount_received' => 'Uang diterima harus minimal sebesar total transaksi.']);
+            $newChange = max($amountReceived - $total, 0);
+
+            $newCustomer = ! empty($validated['customer_id']) ? Customer::query()->find((int) $validated['customer_id']) : null;
+            $paymentLabels = ['cash' => 'Tunai', 'transfer' => 'Transfer', 'card' => 'Kartu', 'qris' => 'QRIS', 'ewallet' => 'E-wallet'];
+            $formatMoney = fn (float $amount): string => 'Rp ' . number_format($amount, 0, ',', '.');
+            $formatDiscount = function (string $type, float $value, float $amount) use ($formatMoney): string {
+                return $type === 'percent' ? rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',') . '% (' . $formatMoney($amount) . ')' : $formatMoney($amount);
+            };
+            $formatItems = function (iterable $lines): string {
+                $summary = [];
+                foreach ($lines as $line) {
+                    $summary[] = sprintf('%s × %s @ Rp %s', $line['name'], number_format((float) $line['quantity'], 3, ',', '.'), number_format((float) $line['unit_price'], 0, ',', '.'));
+                }
+                return $summary === [] ? '(kosong)' : implode("\n", $summary);
+            };
+            $oldLines = $sale->items->map(fn (PosSaleItem $item) => ['name' => $item->product_name, 'quantity' => $item->quantity, 'unit_price' => $item->unit_price])->all();
+            $oldDiscountType = $sale->discount_type ?? 'amount';
+            $oldDiscountValue = $sale->discount_value !== null ? (float) $sale->discount_value : (float) $sale->discount;
+            $oldNotes = (string) ($sale->notes ?? '');
+            $newNotes = (string) ($validated['notes'] ?? '');
+            $changes = [];
+            $recordChange = static function (string $key, string $label, string $before, string $after) use (&$changes): void {
+                if ($before !== $after) $changes[$key] = ['label' => $label, 'from' => $before, 'to' => $after];
+            };
+            $recordChange('items', 'Rincian item', $formatItems($oldLines), $formatItems($newLines));
+            $recordChange('customer', 'Customer', $sale->customer?->name ?? 'Umum', $newCustomer?->name ?? 'Umum');
+            $recordChange('subtotal', 'Subtotal', $formatMoney((float) $sale->subtotal), $formatMoney($subtotal));
+            $recordChange('discount', 'Diskon', $formatDiscount($oldDiscountType, $oldDiscountValue, (float) $sale->discount), $formatDiscount($discountType, $discountValue, $discount));
+            $recordChange('total', 'Total', $formatMoney((float) $sale->total), $formatMoney($total));
+            $recordChange('payment_method', 'Metode pembayaran', $paymentLabels[$sale->payment_method] ?? $sale->payment_method, $paymentLabels[$validated['payment_method']]);
+            $recordChange('amount_received', 'Uang diterima', $formatMoney((float) $sale->amount_received), $formatMoney($amountReceived));
+            $recordChange('change_amount', 'Kembalian', $formatMoney((float) $sale->change_amount), $formatMoney($newChange));
+            $recordChange('notes', 'Catatan', $oldNotes !== '' ? $oldNotes : '(kosong)', $newNotes !== '' ? $newNotes : '(kosong)');
+
+            foreach ($desiredProductUsage as $productId => $quantity) {
+                $oldNet = (float) ($oldProductNet[$productId] ?? 0);
+                $movementDelta = -$quantity - $oldNet;
+                if (abs($movementDelta) > 0.0001) {
+                    $product = $products->get($productId);
+                    $product->update(['stock' => (float) $product->stock + $movementDelta]);
+                    InventoryMovement::query()->create(['company_unit_id' => $sale->company_unit_id, 'product_id' => $productId, 'pos_sale_id' => $sale->id, 'user_id' => (int) $request->session()->get('user_id'), 'type' => 'sale_edit', 'quantity' => $movementDelta, 'notes' => $sale->invoice_number . ' · koreksi edit transaksi']);
+                }
+                unset($oldProductNet[$productId]);
+            }
+            foreach ($oldProductNet as $productId => $oldNet) {
+                $movementDelta = -(float) $oldNet;
+                if (abs($movementDelta) > 0.0001 && $products->has((int) $productId)) {
+                    $product = $products->get((int) $productId);
+                    $product->update(['stock' => (float) $product->stock + $movementDelta]);
+                    InventoryMovement::query()->create(['company_unit_id' => $sale->company_unit_id, 'product_id' => $productId, 'pos_sale_id' => $sale->id, 'user_id' => (int) $request->session()->get('user_id'), 'type' => 'sale_edit', 'quantity' => $movementDelta, 'notes' => $sale->invoice_number . ' · koreksi edit transaksi']);
+                }
+            }
+            foreach ($ingredientUsage as $ingredientId => $quantity) {
+                $oldNet = (float) ($oldIngredientNet[$ingredientId] ?? 0);
+                $movementDelta = -(float) $quantity - $oldNet;
+                if (abs($movementDelta) > 0.0001) {
+                    $ingredient = $ingredients->get((int) $ingredientId);
+                    $ingredient->update(['stock' => (float) $ingredient->stock + $movementDelta]);
+                    IngredientStockMovement::query()->create(['company_unit_id' => $sale->company_unit_id, 'ingredient_id' => (int) $ingredientId, 'pos_sale_id' => $sale->id, 'user_id' => (int) $request->session()->get('user_id'), 'type' => 'sale_edit', 'quantity' => $movementDelta, 'notes' => $sale->invoice_number . ' · koreksi edit transaksi']);
+                }
+                unset($oldIngredientNet[$ingredientId]);
+            }
+            foreach ($oldIngredientNet as $ingredientId => $oldNet) {
+                $movementDelta = -(float) $oldNet;
+                if (abs($movementDelta) > 0.0001 && $ingredients->has((int) $ingredientId)) {
+                    $ingredient = $ingredients->get((int) $ingredientId);
+                    $ingredient->update(['stock' => (float) $ingredient->stock + $movementDelta]);
+                    IngredientStockMovement::query()->create(['company_unit_id' => $sale->company_unit_id, 'ingredient_id' => (int) $ingredientId, 'pos_sale_id' => $sale->id, 'user_id' => (int) $request->session()->get('user_id'), 'type' => 'sale_edit', 'quantity' => $movementDelta, 'notes' => $sale->invoice_number . ' · koreksi edit transaksi']);
+                }
+            }
+
+            $sale->items()->delete();
+            foreach ($newLines as $line) {
+                $item = $line['item'];
+                if ($line['type'] === 'product' && $item->ingredients->isNotEmpty()) $item->update(['cost_price' => $line['unit_cost']]);
+                $sale->items()->create([
+                    'company_unit_id' => $sale->company_unit_id,
+                    'item_type' => $line['type'],
+                    'product_id' => $line['type'] === 'product' ? $item->id : null,
+                    'ingredient_id' => $line['type'] === 'ingredient' ? $item->id : null,
+                    'product_name' => $line['name'],
+                    'item_description' => $line['description'],
+                    'sku' => $line['sku'],
+                    'quantity' => $line['quantity'],
+                    'unit_price' => $line['unit_price'],
+                    'unit_cost' => $line['unit_cost'],
+                    'subtotal' => $line['subtotal'],
+                ]);
+            }
+
+            $sale->update([
+                'customer_id' => $newCustomer?->id,
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
+                'total' => $total,
+                'amount_received' => $amountReceived,
+                'change_amount' => $newChange,
+                'payment_method' => $validated['payment_method'],
+                'notes' => $validated['notes'] ?? null,
+            ]);
+            if ($changes !== []) {
+                PosSaleAudit::query()->create(['company_unit_id' => $sale->company_unit_id, 'pos_sale_id' => $sale->id, 'user_id' => (int) $request->session()->get('user_id'), 'changes' => $changes]);
+            }
+        });
+
+        return redirect()->route('pos.history.edit', $sale)->with('success', 'Transaksi berhasil diperbarui. Log perubahan sudah tersimpan dan nota dapat dicetak ulang.');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -52,6 +337,7 @@ class PosController extends Controller
             'items.*.unit_price' => ['nullable', 'numeric', 'gt:0', 'max:999999999999.99'],
             'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
             'payment_method' => ['required', 'in:cash,transfer,card,qris,ewallet'],
             'amount_received' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -175,7 +461,14 @@ class PosController extends Controller
             }
 
             $subtotal = array_sum(array_column($lines, 'subtotal'));
-            $discount = (float) ($validated['discount'] ?? 0);
+            $discountType = $validated['discount_type'] ?? 'amount';
+            $discountValue = (float) ($validated['discount'] ?? 0);
+            if ($discountType === 'percent' && $discountValue > 100) {
+                throw ValidationException::withMessages(['discount' => 'Diskon persen tidak boleh lebih dari 100%.']);
+            }
+            $discount = $discountType === 'percent'
+                ? round($subtotal * $discountValue / 100, 2)
+                : $discountValue;
             if ($discount > $subtotal) {
                 throw ValidationException::withMessages(['discount' => 'Diskon tidak boleh melebihi subtotal.']);
             }
@@ -195,6 +488,8 @@ class PosController extends Controller
                 'sale_date' => now(),
                 'subtotal' => $subtotal,
                 'discount' => $discount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
                 'total' => $total,
                 'amount_received' => $amountReceived,
                 'change_amount' => max($amountReceived - $total, 0),
@@ -274,25 +569,40 @@ class PosController extends Controller
             'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
             'custom_description' => ['required', 'string', 'max:5000'],
             'custom_specifications' => ['required', 'string', 'max:5000'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', 'in:cash,transfer,card,qris,ewallet'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $subtotal = (float) $validated['estimated_price'];
+        $discountType = $validated['discount_type'] ?? 'amount';
+        $discountValue = (float) ($validated['discount'] ?? 0);
+        if ($discountType === 'percent' && $discountValue > 100) {
+            throw ValidationException::withMessages(['discount' => 'Diskon persen tidak boleh lebih dari 100%.']);
+        }
+        $discount = $discountType === 'percent'
+            ? round($subtotal * $discountValue / 100, 2)
+            : $discountValue;
+        if ($discount >= $subtotal) {
+            throw ValidationException::withMessages(['discount' => 'Diskon harus lebih kecil dari estimasi harga.']);
+        }
+        $total = round($subtotal - $discount, 2);
         $downPayment = (float) ($validated['down_payment'] ?? 0);
         if ($downPayment > 0 && empty($validated['down_payment_method'])) {
             throw ValidationException::withMessages([
                 'down_payment_method' => 'Pilih metode pembayaran untuk uang muka.',
             ]);
         }
-        if ($downPayment >= (float) $validated['estimated_price']) {
+        if ($downPayment >= $total) {
             throw ValidationException::withMessages([
                 'down_payment' => 'Uang muka harus lebih kecil dari estimasi harga agar pelunasan tetap dilakukan saat pengambilan.',
             ]);
         }
 
         $pickupAt = Carbon::parse($validated['pickup_at']);
-        $orderId = DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $downPayment): int {
+        $orderId = DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $discountType, $discountValue, $discount, $total, $downPayment): int {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
             $customer = null;
             if (! empty($validated['customer_id'])) {
@@ -327,8 +637,10 @@ class PosController extends Controller
                 'customer_phone' => $customer->phone ?? ($validated['customer_phone'] ?? null),
                 'status' => 'reserved',
                 'subtotal' => $validated['estimated_price'],
-                'discount' => 0,
-                'total' => $validated['estimated_price'],
+                'discount' => $discount,
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
+                'total' => $total,
                 'amount_paid' => $downPayment,
                 'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
                 'notes' => $validated['notes'] ?? null,
@@ -364,6 +676,34 @@ class PosController extends Controller
             'sale' => $sale->load(['items', 'customer', 'cashier', 'companyUnit']),
             'preOrder' => $preOrder,
         ]);
+    }
+
+    public function receiptPdf(PosSale $sale)
+    {
+        $preOrder = PosPreOrder::query()->with('payments')->where('pos_sale_id', $sale->id)->first();
+        $sale->load(['items', 'customer', 'cashier', 'companyUnit']);
+        $logoPath = $sale->companyUnit->logo_path;
+        $logoFile = $logoPath
+            ? (str_starts_with($logoPath, 'company-units/')
+                ? \Illuminate\Support\Facades\Storage::disk('public')->path($logoPath)
+                : public_path($logoPath))
+            : null;
+        $logoDataUri = $logoFile && is_file($logoFile)
+            ? 'data:' . (mime_content_type($logoFile) ?: 'image/png') . ';base64,' . base64_encode(file_get_contents($logoFile))
+            : null;
+        $descriptionLength = strlen((string) $sale->companyUnit->address)
+            + strlen((string) $sale->companyUnit->name)
+            + strlen((string) ($preOrder?->description ?? ''))
+            + strlen((string) ($preOrder?->specifications ?? ''))
+            + (int) $sale->items->sum(fn ($item) => strlen((string) $item->product_name) + strlen((string) $item->item_description));
+        $estimatedTextLines = (int) ceil($descriptionLength / 34);
+        $pageHeight = 410 + ($sale->items->count() * 55) + ($preOrder?->payments->count() ?? 0) * 20 + ($estimatedTextLines * 10);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('modules.pos-receipt-pdf', [
+            'sale' => $sale,
+            'preOrder' => $preOrder,
+            'logoDataUri' => $logoDataUri,
+        ])->setPaper([0, 0, 164.4, $pageHeight])->download('nota-' . $sale->invoice_number . '.pdf');
     }
 
     public function reports(): View

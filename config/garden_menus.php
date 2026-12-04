@@ -3,6 +3,7 @@
 return [
     ['group' => 'Penjualan', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'garden.dashboard', 'icon' => 'fa-th-large'],
     ['group' => 'Penjualan', 'label' => 'Kasir POS', 'route' => 'pos.index', 'permission' => 'garden.pos', 'icon' => 'fa-shopping-cart'],
+    ['group' => 'Penjualan', 'label' => 'Riwayat Transaksi', 'route' => 'pos.history', 'permission' => 'garden.pos', 'icon' => 'fa-history'],
     ['group' => 'Penjualan', 'label' => 'Pre-order', 'route' => 'preorders.index', 'permission' => 'garden.preorders', 'icon' => 'fa-calendar-check-o'],
     ['group' => 'Laporan', 'label' => 'Laporan Ringkasan', 'route' => 'reports.index', 'permission' => 'garden.reports', 'icon' => 'fa-line-chart'],
     ['group' => 'Laporan', 'label' => 'Laporan Penjualan', 'route' => 'reports.sales', 'permission' => 'garden.reports.sales', 'icon' => 'fa-bar-chart'],
