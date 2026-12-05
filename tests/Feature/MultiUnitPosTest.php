@@ -439,7 +439,6 @@ class MultiUnitPosTest extends TestCase
     public function test_custom_pos_order_is_a_preorder_with_dp_and_no_stock_reservation(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
-        $user->update(['is_system_admin' => true]);
         $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-CUSTOM', 'Bahan custom', 10, 20);
         $pickupAt = now()->addDay();
 
