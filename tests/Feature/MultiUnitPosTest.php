@@ -523,7 +523,10 @@ class MultiUnitPosTest extends TestCase
             ->get(route('preorders.edit', $order))
             ->assertOk()
             ->assertSee('preorderAddCustomItem')
-            ->assertSee('Rangkaian bunga');
+            ->assertSee('Rangkaian bunga')
+            ->assertSee('data-cart-custom-property="name"', false)
+            ->assertSee('data-cart-custom-property="unit_price"', false)
+            ->assertSee('data-remove-custom-item=', false);
 
         $this->withSession($session)->put(route('preorders.update', $order), [
             'customer_name' => 'Customer Multi',

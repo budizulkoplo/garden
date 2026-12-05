@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'companyunit' => \App\Http\Middleware\EnsureCompanyUnit::class,
             'systemadmin' => \App\Http\Middleware\EnsureSystemAdmin::class,
             'menuaccess' => \App\Http\Middleware\EnsureMenuAccess::class,
+            'employeeportal' => \App\Http\Middleware\EnsureEmployeePortalAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

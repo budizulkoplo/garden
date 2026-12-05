@@ -398,6 +398,8 @@
 .preorder-cart-list tbody td:first-child{color:#285b4b;font-weight:700}
 .preorder-cart-list tbody td:nth-child(4){color:#07845f;font-weight:800}
 .preorder-cart-list .pos-cart-quantity{width:100%;min-width:0;height:32px;padding:5px;border-radius:7px;font-size:11px}
+.preorder-cart-list .preorder-cart-custom-input{width:100%;min-width:0;height:30px;padding:4px 5px;border:1px solid #e3ece7;border-radius:6px;background:#fff;color:#30473d;font-size:10px;box-shadow:none}
+.preorder-cart-list .preorder-cart-custom-input:focus{border-color:#0aa879;box-shadow:0 0 0 2px rgba(10,168,121,.1)}
 .preorder-remove-item{display:grid;width:26px;height:26px;place-items:center;border:0;border-radius:6px;background:#fff0f1;color:#d25560}
 .preorder-customer-card{padding:14px 16px}
 .preorder-pos-form .pos-customer-card-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;color:#536d62;font-size:11px;font-weight:800}
@@ -607,15 +609,15 @@
             ? []
             : Array.from(selected.entries()).filter(([id]) => findProduct(id));
         if (activeType === 'custom') {
-            cartItems.innerHTML = customItems.map((item) => {
+            cartItems.innerHTML = customItems.map((item, index) => {
                 const quantity = Number(item.quantity) || 0;
                 const price = Number(item.unit_price) || 0;
-                return `<tr>
-                    <td>${escapeHtml(item.name || 'Pesanan khusus')}</td>
-                    <td>${money(price)}</td>
-                    <td>${escapeHtml(quantity.toLocaleString('id-ID', { maximumFractionDigits: 3 }))}</td>
-                    <td>${money(price * quantity)}</td>
-                    <td></td>
+                return `<tr data-cart-custom-index="${index}">
+                    <td><input type="text" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.name)}" maxlength="255" data-cart-custom-property="name" data-custom-index="${index}" aria-label="Nama pesanan khusus ${index + 1}" required></td>
+                    <td><input type="number" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.unit_price)}" min="0.01" step="0.01" data-cart-custom-property="unit_price" data-custom-index="${index}" aria-label="Harga pesanan khusus ${index + 1}" required></td>
+                    <td><input type="number" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.quantity ?? 1)}" min="0.001" step="0.001" data-cart-custom-property="quantity" data-custom-index="${index}" aria-label="Jumlah pesanan khusus ${index + 1}" required></td>
+                    <td data-custom-line-subtotal>${money(price * quantity)}</td>
+                    <td><button type="button" class="preorder-remove-item" data-remove-custom-item="${index}" aria-label="Hapus pesanan khusus ${index + 1}"><i class="fa fa-trash"></i></button></td>
                 </tr>`;
             }).join('');
         } else {
@@ -767,6 +769,22 @@
     });
     searchField.addEventListener('input', renderProducts);
     cartItems.addEventListener('input', (event) => {
+        const customInput = event.target.closest('[data-cart-custom-property]');
+        if (customInput) {
+            const index = Number(customInput.dataset.customIndex);
+            const property = customInput.dataset.cartCustomProperty;
+            customItems[index][property] = customInput.value;
+            const row = customInput.closest('tr');
+            const quantity = Number(customItems[index].quantity) || 0;
+            const price = Number(customItems[index].unit_price) || 0;
+            row.querySelector('[data-custom-line-subtotal]').textContent = money(quantity * price);
+            const detailInput = customItemsContainer.querySelector(
+                `[data-custom-index="${index}"] [data-custom-property="${property}"]`
+            );
+            if (detailInput) detailInput.value = customInput.value;
+            updateTotals();
+            return;
+        }
         const input = event.target.closest('.pos-cart-quantity');
         if (!input) return;
         const row = input.closest('[data-selected-product]');
@@ -788,6 +806,13 @@
         updateTotals();
     });
     cartItems.addEventListener('click', (event) => {
+        const customButton = event.target.closest('[data-remove-custom-item]');
+        if (customButton) {
+            customItems.splice(Number(customButton.dataset.removeCustomItem), 1);
+            renderCustomItems();
+            renderCart();
+            return;
+        }
         const button = event.target.closest('[data-remove-product]');
         if (!button) return;
         selected.delete(Number(button.dataset.removeProduct));

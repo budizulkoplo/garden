@@ -11,6 +11,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleManagementController;
 use App\Http\Controllers\HrisController;
 use App\Http\Controllers\HrisOperationsController;
+use App\Http\Controllers\EmployeePortalController;
 
 /*
 LOGIN
@@ -18,6 +19,24 @@ LOGIN
 Route::get('/login', [AuthController::class, 'login'])->name('login');
 Route::post('/login', [AuthController::class, 'authenticate'])->name('authenticate');
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
+
+Route::prefix('mobile')->name('mobile.')->group(function () {
+    Route::get('/login', [EmployeePortalController::class, 'login'])->name('login');
+    Route::post('/login', [EmployeePortalController::class, 'authenticate'])->name('authenticate');
+
+    Route::middleware('employeeportal')->group(function () {
+        Route::get('/', [EmployeePortalController::class, 'dashboard'])->name('dashboard');
+        Route::post('/logout', [EmployeePortalController::class, 'logout'])->name('logout');
+        Route::get('/presensi', [EmployeePortalController::class, 'attendance'])->name('attendance');
+        Route::post('/presensi/masuk', [EmployeePortalController::class, 'checkIn'])->name('attendance.check-in');
+        Route::post('/presensi/pulang', [EmployeePortalController::class, 'checkOut'])->name('attendance.check-out');
+        Route::get('/izin', [EmployeePortalController::class, 'leaveRequests'])->name('leave-requests');
+        Route::post('/izin', [EmployeePortalController::class, 'storeLeaveRequest'])->name('leave-requests.store');
+        Route::get('/pre-order', [EmployeePortalController::class, 'preOrders'])->name('preorders');
+        Route::get('/slip-gaji', [EmployeePortalController::class, 'payroll'])->name('payroll');
+        Route::get('/slip-gaji/{payroll}', [EmployeePortalController::class, 'payrollSlip'])->name('payroll.slip');
+    });
+});
 
 /*
 PROTECTED

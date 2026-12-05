@@ -150,7 +150,10 @@
             <button type="submit" class="btn btn-login">Masuk <i class="fa fa-arrow-right"></i></button>
         </form>
 
-        <div class="login-footer">Jungle Ecosystem &amp; Daisy Group</div>
+        <div class="login-footer">
+            <a href="{{ route('mobile.login') }}">Masuk sebagai karyawan · Garden Mobile</a>
+            <div class="m-t-sm">Jungle Ecosystem &amp; Daisy Group</div>
+        </div>
     </main>
     <script>
         const gardenLoadingStartedAt = performance.now();
