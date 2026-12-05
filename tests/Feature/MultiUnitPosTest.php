@@ -474,7 +474,10 @@ class MultiUnitPosTest extends TestCase
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
         $user->update(['is_system_admin' => true]);
-        $session = $this->userSession($user, $firstUnit);
+        $session = array_merge($this->userSession($user, $firstUnit), [
+            'name' => $user->name,
+            'level' => $user->level,
+        ]);
         $pickupAt = now()->addDay();
 
         $this->withSession($session)
@@ -527,7 +530,9 @@ class MultiUnitPosTest extends TestCase
             ->get(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]))
             ->assertOk()
             ->assertSee(route('preorders.receipt', $order))
-            ->assertSee('Nota Order');
+            ->assertSee('Nota Order')
+            ->assertSee('mini-sidebar-menu-item', false)
+            ->assertSee('title="Pre-order"', false);
         $this->withSession($session)
             ->get(route('preorders.edit', $order))
             ->assertOk()

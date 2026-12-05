@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#087f5b">
+    <link rel="manifest" href="{{ asset('mobile/manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('mobile/icons/icon-192.png') }}">
     <title>@yield('title', 'Garden Mobile')</title>
     <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') }}">
     <style>
@@ -79,7 +81,8 @@
         .mobile-print-actions{display:flex;gap:8px;margin-bottom:12px}
         .mobile-print-actions .mobile-button{flex:1}
         @media(min-width:700px){body{padding:20px 0}.mobile-shell{min-height:calc(100vh - 40px);overflow:hidden;border:1px solid #e8efeb;border-radius:20px;box-shadow:0 12px 40px rgba(26,65,48,.08)}.mobile-topbar{position:relative}.mobile-nav{bottom:20px;border-radius:0 0 20px 20px}}
-        @media print{body,.mobile-shell{width:100%;min-height:0;margin:0;padding:0;background:#fff;box-shadow:none;border:0}.mobile-topbar,.mobile-nav,.mobile-print-actions{display:none!important}.mobile-content{padding:0}.mobile-card{box-shadow:none}}
+        @media(min-width:700px){.mobile-pwa-install{bottom:100px}}
+        @media print{body,.mobile-shell{width:100%;min-height:0;margin:0;padding:0;background:#fff;box-shadow:none;border:0}.mobile-topbar,.mobile-nav,.mobile-pwa-install,.mobile-print-actions{display:none!important}.mobile-content{padding:0}.mobile-card{box-shadow:none}}
         :root{--green:#047857;--green-dark:#065f46;--green-soft:#e4f7ef;--ink:#17372d;--muted:#75877f;--line:#e4eee8;--page:#f4f9f6;--surface:#fff;--red:#c2414b}
         body{background:linear-gradient(180deg,#edf8f2 0,#f6faf8 260px,#f6faf8 100%);font-family:Inter,"Segoe UI",Arial,sans-serif}
         .mobile-shell{width:min(100%,520px);background:#f6faf8}
@@ -110,6 +113,9 @@
         .mobile-nav a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
         .mobile-nav a.is-active{color:#047857}
         .mobile-nav a.is-active svg{stroke-width:2.2}
+        .mobile-pwa-install{position:fixed;right:max(16px,calc((100vw - 520px)/2 + 16px));bottom:calc(82px + env(safe-area-inset-bottom));z-index:20;display:grid;width:54px;height:54px;place-items:center;border:0;border-radius:50%;background:linear-gradient(135deg,#0aa875,#056746);color:#fff;box-shadow:0 8px 22px rgba(4,108,74,.32);cursor:pointer}
+        .mobile-pwa-install[hidden]{display:none}
+        .mobile-pwa-install svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
         .mobile-dashboard-hero{position:relative;overflow:hidden;margin:-18px -16px 16px;padding:22px 19px 19px;border-radius:0 0 25px 25px;background:linear-gradient(135deg,#087d59 0%,#05966b 58%,#13aa78 100%);color:#fff;box-shadow:0 12px 24px rgba(2,106,72,.19)}
         .mobile-dashboard-hero:before,.mobile-dashboard-hero:after{position:absolute;right:-46px;width:190px;height:190px;border:1px solid rgba(255,255,255,.12);border-radius:50%;content:"";pointer-events:none}
         .mobile-dashboard-hero:before{top:-92px}
@@ -217,6 +223,10 @@
             </section>
         </div>
 
+        <button class="mobile-pwa-install" type="button" data-pwa-install aria-label="Install aplikasi Garden Mobile" title="Install Garden Mobile" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"></path><path d="M5 15v5h14v-5"></path></svg>
+        </button>
+
         <nav class="mobile-nav" aria-label="Navigasi Garden Mobile">
             <a href="{{ route('mobile.dashboard') }}" class="{{ request()->routeIs('mobile.dashboard') ? 'is-active' : '' }}" aria-label="Beranda">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v12h14V9M9 21v-7h6v7"></path></svg><span>Beranda</span>
@@ -235,6 +245,64 @@
             </a>
         </nav>
     </div>
+
+    <script>
+        (function () {
+            const installButton = document.querySelector('[data-pwa-install]');
+            let deferredInstallPrompt = null;
+
+            function isInstalled() {
+                return window.matchMedia('(display-mode: standalone)').matches
+                    || navigator.standalone === true;
+            }
+
+            function hideInstallButton() {
+                installButton.hidden = true;
+                deferredInstallPrompt = null;
+            }
+
+            if (isInstalled()) {
+                hideInstallButton();
+            }
+
+            window.addEventListener('beforeinstallprompt', function (event) {
+                if (isInstalled()) {
+                    return;
+                }
+
+                event.preventDefault();
+                deferredInstallPrompt = event;
+                installButton.hidden = false;
+            });
+
+            installButton.addEventListener('click', async function () {
+                if (!deferredInstallPrompt) {
+                    return;
+                }
+
+                const installPrompt = deferredInstallPrompt;
+                deferredInstallPrompt = null;
+                installButton.hidden = true;
+
+                try {
+                    await installPrompt.prompt();
+                    await installPrompt.userChoice;
+                } catch (error) {
+                    console.error('Prompt instalasi Garden Mobile gagal.', error);
+                }
+            });
+
+            window.addEventListener('appinstalled', hideInstallButton);
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker
+                        .register(@json(asset('mobile/sw.js')))
+                        .catch((error) => console.error('Service worker Garden Mobile gagal didaftarkan.', error));
+                });
+            }
+        }());
+    </script>
 
     <script>
         (function () {

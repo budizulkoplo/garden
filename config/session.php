@@ -26,13 +26,13 @@ return [
     |--------------------------------------------------------------------------
     |
     | Here you may specify the number of minutes that you wish the session
-    | to be allowed to remain idle before it expires. If you want them
-    | to expire immediately when the browser is closed then you may
-    | indicate that via the expire_on_close configuration option.
+    | to be allowed to remain idle before it expires. The default allows
+    | users to stay signed in across browser restarts; active sessions
+    | receive a renewed cookie and manual logout still ends the session.
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => (int) env('SESSION_LIFETIME', 576000),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

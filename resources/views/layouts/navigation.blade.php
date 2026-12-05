@@ -10,6 +10,7 @@
     $userLevel = Session::get('level', 'User');
     $userFoto = Session::get('foto');
     $currentUser = $isLoggedIn ? User::query()->find(Session::get('user_id')) : null;
+    $sidebarPreferenceKey = 'garden.sidebar.minimized.' . ($currentUser?->id ?? 'guest');
     $activeCompanyUnit = $isLoggedIn && Session::get('company_unit_id')
         ? CompanyUnit::query()->find(Session::get('company_unit_id'))
         : null;
@@ -192,7 +193,7 @@
                             <ul class="nav nav-second-level {{ $groupIsActive ? 'in' : 'collapse' }}">
                                 @foreach ($groupItems as $item)
                                     <li class="{{ request()->routeIs($item['route']) ? 'active' : '' }}">
-                                        <a href="{{ route($item['route']) }}">
+                                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" aria-label="{{ $item['label'] }}">
                                             <i class="fa {{ $item['icon'] ?? 'fa-circle-o' }}"></i>
                                             <span class="nav-label">{{ $item['label'] }}</span>
                                         </a>
@@ -200,6 +201,14 @@
                                 @endforeach
                             </ul>
                         </li>
+                        @foreach ($groupItems as $item)
+                            <li class="mini-sidebar-menu-item {{ request()->routeIs($item['route']) ? 'active' : '' }}">
+                                <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" aria-label="{{ $item['label'] }}">
+                                    <i class="fa {{ $item['icon'] ?? 'fa-circle-o' }}"></i>
+                                    <span class="nav-label">{{ $item['label'] }}</span>
+                                </a>
+                            </li>
+                        @endforeach
                     @endif
                 @endforeach
 
@@ -216,3 +225,69 @@
         </ul>
     </div>
 </nav>
+
+<script>
+    (function () {
+        const preferenceKey = @json($sidebarPreferenceKey);
+        const desktopBreakpoint = 769;
+
+        function readPreference() {
+            try {
+                return window.localStorage.getItem(preferenceKey);
+            } catch (error) {
+                console.error('Tidak dapat membaca preferensi sidebar.', error);
+                return null;
+            }
+        }
+
+        function savePreference(isMinimized) {
+            try {
+                window.localStorage.setItem(preferenceKey, isMinimized ? 'true' : 'false');
+            } catch (error) {
+                console.error('Tidak dapat menyimpan preferensi sidebar.', error);
+            }
+        }
+
+        function applyPreference() {
+            if (window.innerWidth < desktopBreakpoint) {
+                return;
+            }
+
+            const savedPreference = readPreference();
+            if (savedPreference !== null) {
+                document.body.classList.toggle('mini-navbar', savedPreference === 'true');
+            }
+
+            const toggleButton = document.querySelector('.navbar-minimalize');
+            if (toggleButton) {
+                toggleButton.setAttribute(
+                    'aria-expanded',
+                    document.body.classList.contains('mini-navbar') ? 'false' : 'true'
+                );
+            }
+        }
+
+        let isDesktop = window.innerWidth >= desktopBreakpoint;
+        applyPreference();
+        document.addEventListener('DOMContentLoaded', applyPreference, { once: true });
+
+        document.addEventListener('click', function (event) {
+            const target = event.target instanceof Element
+                ? event.target.closest('.navbar-minimalize')
+                : null;
+            if (!target || window.innerWidth < desktopBreakpoint) {
+                return;
+            }
+
+            savePreference(! document.body.classList.contains('mini-navbar'));
+        }, true);
+
+        window.addEventListener('resize', function () {
+            const nextIsDesktop = window.innerWidth >= desktopBreakpoint;
+            if (nextIsDesktop && ! isDesktop) {
+                applyPreference();
+            }
+            isDesktop = nextIsDesktop;
+        });
+    }());
+</script>

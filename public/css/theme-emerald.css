@@ -290,6 +290,24 @@ body.mini-navbar .navbar-static-side .nav > li.active {
     border-left: 0;
 }
 
+#side-menu > .mini-sidebar-menu-item {
+    display: none;
+}
+
+@media (min-width: 769px) {
+    body.mini-navbar #side-menu > .nav-section-group {
+        display: none !important;
+    }
+
+    body.mini-navbar #side-menu > .mini-sidebar-menu-item {
+        display: block !important;
+    }
+
+    body.mini-navbar #side-menu > .mini-sidebar-menu-item > a {
+        justify-content: center;
+    }
+}
+
 .simple-modal-overlay {
     position: fixed;
     inset: 0;
