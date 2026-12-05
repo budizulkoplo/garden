@@ -687,12 +687,12 @@ class PosController extends Controller
         $order = PosPreOrder::query()->with(['items', 'customItems', 'companyUnit'])->findOrFail($orderId);
         if (app(KirisanWhatsAppService::class)->sendPreOrderCreated($order) === false) {
             return redirect()
-                ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+                ->route('preorders.receipt', $order)
                 ->with('error', 'Pre-order tersimpan, tetapi notifikasi WhatsApp gagal dikirim. Silakan periksa log aplikasi.');
         }
 
         return redirect()
-            ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+            ->route('preorders.receipt', $order)
             ->with('success', 'Order custom berhasil dibuat sebagai pre-order.');
     }
 

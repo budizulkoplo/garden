@@ -199,6 +199,7 @@
                                                 <form method="POST" action="{{ route('preorders.status', $order) }}" class="preorder-pay-form">
                                                     @csrf
                                                     <input type="hidden" name="status" value="completed">
+                                                    <input type="hidden" name="return_to" value="pos">
                                                     <span class="text-muted">{{ (float) $order->amount_paid > 0 ? 'Pelunasan' : 'Tunai / lunas' }}</span>
                                                     <select name="payment_method" class="form-control input-sm" aria-label="Metode pembayaran">
                                                         <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
@@ -214,9 +215,10 @@
                                                     <button class="btn btn-xs btn-default" type="submit">Batalkan</button>
                                                 </form>
                                             @endif
+                                            <a class="btn btn-xs btn-default" href="{{ route('preorders.receipt', $order) }}"><i class="fa fa-print"></i> Nota Order</a>
                                             @if ($order->pos_sale_id)
-                                                <a class="btn btn-xs btn-default" href="{{ route('pos.receipt', $order->pos_sale_id) }}">Nota</a>
-                                                <a class="btn btn-xs btn-success" href="{{ route('pos.receipt.pdf', $order->pos_sale_id) }}">PDF</a>
+                                                <a class="btn btn-xs btn-default" href="{{ route('pos.receipt', $order->pos_sale_id) }}">Nota Pelunasan</a>
+                                                <a class="btn btn-xs btn-success" href="{{ route('pos.receipt.pdf', $order->pos_sale_id) }}">PDF Pelunasan</a>
                                             @endif
                                         </div>
                                     </td>

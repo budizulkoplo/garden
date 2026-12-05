@@ -146,7 +146,7 @@ class KirisanWhatsAppService
                 $lines[] = sprintf(
                     '- %s × %s @ %s = %s',
                     $item->product_name,
-                    number_format((float) $item->quantity, 3, ',', '.'),
+                    $this->formatQuantity((float) $item->quantity),
                     $this->money((float) $item->unit_price),
                     $this->money((float) $item->subtotal)
                 );
@@ -215,10 +215,15 @@ class KirisanWhatsAppService
         return $items->map(fn ($item): string => sprintf(
             '%s × %s @ %s = %s',
             $item->name ?? $item->product_name,
-            number_format((float) $item->quantity, 3, ',', '.'),
+            $this->formatQuantity((float) $item->quantity),
             $this->money((float) $item->unit_price),
             $this->money((float) $item->subtotal)
         ))->all();
+    }
+
+    private function formatQuantity(float $quantity): string
+    {
+        return rtrim(rtrim(number_format($quantity, 3, ',', '.'), '0'), ',');
     }
 
     private function paymentMethodLabel(string $method): string

@@ -272,10 +272,7 @@ class MultiUnitPosTest extends TestCase
         ]);
 
         $preOrder = PosPreOrder::withoutGlobalScopes()->firstOrFail();
-        $response->assertRedirect(route('preorders.index', [
-            'month' => $preOrder->pickup_at->month,
-            'year' => $preOrder->pickup_at->year,
-        ]));
+        $response->assertRedirect(route('preorders.receipt', $preOrder));
         $this->assertSame(8.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
         $reservationMovement = InventoryMovement::withoutGlobalScopes()
             ->where('pos_preorder_id', $preOrder->id)
@@ -454,7 +451,7 @@ class MultiUnitPosTest extends TestCase
                 'down_payment' => 100,
                 'down_payment_method' => 'cash',
             ])
-            ->assertRedirect(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]))
+            ->assertRedirect(route('preorders.receipt', 1))
             ->assertSessionHas('success');
 
         $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
@@ -513,12 +510,24 @@ class MultiUnitPosTest extends TestCase
             'discount' => 0,
             'down_payment' => 50,
             'down_payment_method' => 'transfer',
-        ])->assertRedirect(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]));
+        ])->assertRedirect(route('preorders.receipt', 1));
 
         $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
         $this->assertSame(2, $order->customItems()->count());
         $this->assertSame(250.0, (float) $order->subtotal);
         $this->assertSame(50.0, (float) $order->amount_paid);
+        $this->withSession($session)
+            ->get(route('preorders.receipt', $order))
+            ->assertOk()
+            ->assertSee('BUKTI PRE-ORDER')
+            ->assertSee('Rangkaian bunga')
+            ->assertSee('Total dibayar')
+            ->assertSee('Sisa pembayaran');
+        $this->withSession($session)
+            ->get(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]))
+            ->assertOk()
+            ->assertSee(route('preorders.receipt', $order))
+            ->assertSee('Nota Order');
         $this->withSession($session)
             ->get(route('preorders.edit', $order))
             ->assertOk()
@@ -551,23 +560,38 @@ class MultiUnitPosTest extends TestCase
                     'unit_price' => 50,
                 ],
             ],
-        ])->assertRedirect();
+        ])->assertRedirect(route('preorders.receipt', $order));
 
         $order->refresh();
         $this->assertSame(175.0, $order->balance_due);
         $this->assertSame(50.0, (float) $order->amount_paid);
+        $this->withSession($session)
+            ->get(route('preorders.receipt', $order))
+            ->assertOk()
+            ->assertSee('Bunga segar pilihan')
+            ->assertSee('Rp 175');
 
         $this->withSession($session)->post(route('preorders.status', $order), [
             'status' => 'ready',
         ])->assertSessionHas('success');
+        $this->withSession($session)
+            ->get(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]))
+            ->assertOk()
+            ->assertSee('name="return_to" value="pos"', false);
 
         $this->withSession($session)->post(route('preorders.status', $order), [
             'status' => 'completed',
+            'return_to' => 'pos',
             'payment_method' => 'cash',
             'amount_received' => 175,
-        ])->assertSessionHas('success');
+        ])->assertRedirect(route('pos.receipt', 1))->assertSessionHas('success');
 
         $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->withSession($session)
+            ->get(route('preorders.receipt', $order))
+            ->assertOk()
+            ->assertSee(route('pos.receipt', $sale))
+            ->assertSee('Nota pelunasan');
         $this->assertSame(2, $sale->items()->count());
         $this->assertSame('225.00', $sale->total);
         $this->assertDatabaseHas('pos_sale_items', [

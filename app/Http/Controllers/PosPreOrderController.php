@@ -375,12 +375,12 @@ class PosPreOrderController extends Controller
         $order = PosPreOrder::query()->with(['items', 'customItems', 'companyUnit'])->findOrFail($orderId);
         if (app(KirisanWhatsAppService::class)->sendPreOrderCreated($order) === false) {
             return redirect()
-                ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+                ->route('preorders.receipt', $order)
                 ->with('error', 'Pre-order tersimpan, tetapi notifikasi WhatsApp gagal dikirim. Silakan periksa log aplikasi.');
         }
 
         return redirect()
-            ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+            ->route('preorders.receipt', $order)
             ->with('success', 'Pre-order berhasil dibuat dan stok telah dicadangkan.');
     }
 
@@ -501,12 +501,12 @@ class PosPreOrderController extends Controller
         $order = PosPreOrder::query()->with(['items', 'customItems', 'companyUnit'])->findOrFail($orderId);
         if (app(KirisanWhatsAppService::class)->sendPreOrderCreated($order) === false) {
             return redirect()
-                ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+                ->route('preorders.receipt', $order)
                 ->with('error', 'Pre-order custom tersimpan, tetapi notifikasi WhatsApp gagal dikirim. Silakan periksa log aplikasi.');
         }
 
         return redirect()
-            ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+            ->route('preorders.receipt', $order)
             ->with('success', 'Pre-order custom berhasil dibuat.');
     }
 
@@ -565,6 +565,21 @@ class PosPreOrderController extends Controller
                 ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $existingProductIds))
                 ->orderBy('name')
                 ->get(),
+        ]);
+    }
+
+    public function receipt(PosPreOrder $preOrder): View
+    {
+        $preOrder->load([
+            'companyUnit',
+            'items',
+            'customItems',
+            'payments' => fn ($query) => $query->orderBy('paid_at')->orderBy('id'),
+            'sale',
+        ]);
+
+        return view('preorders.receipt', [
+            'order' => $preOrder,
         ]);
     }
 
@@ -771,12 +786,14 @@ class PosPreOrderController extends Controller
             $updatedOrder = PosPreOrder::query()->with(['items', 'customItems', 'companyUnit'])->findOrFail($preOrder->id);
             if (app(KirisanWhatsAppService::class)->sendPreOrderUpdated($updatedOrder, $changes, $auditId) === false) {
                 return redirect()
-                    ->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])
+                    ->route('preorders.receipt', $updatedOrder)
                     ->with('error', 'Pre-order tersimpan, tetapi notifikasi perubahan WhatsApp gagal dikirim. Silakan periksa log aplikasi.');
             }
         }
 
-        return redirect()->route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year])->with('success', "Pre-order {$preOrder->order_number} berhasil diperbarui. Perubahan stok sudah disesuaikan.");
+        return redirect()
+            ->route('preorders.receipt', $preOrder)
+            ->with('success', "Pre-order {$preOrder->order_number} berhasil diperbarui. Nota terbaru siap dicetak ulang.");
     }
 
     public function updateStatus(Request $request, PosPreOrder $preOrder): RedirectResponse

@@ -106,7 +106,7 @@ class KirisanWhatsAppTest extends TestCase
             'company_unit_id' => $unit->id,
         ];
 
-        $this->withSession($session)
+        $response = $this->withSession($session)
             ->post(route('preorders.store'), [
                 'order_type' => 'product',
                 'customer_mode' => 'new',
@@ -116,8 +116,17 @@ class KirisanWhatsAppTest extends TestCase
                 'customer_address' => 'Alamat Uji',
                 'discount' => 0,
                 'items' => [['product_id' => $product->id, 'quantity' => 2]],
-            ])
-            ->assertRedirect();
+            ]);
+        $preOrder = PosPreOrder::query()->firstOrFail();
+        $response->assertRedirect(route('preorders.receipt', $preOrder));
+
+        $this->withSession($session)
+            ->get(route('preorders.receipt', $preOrder))
+            ->assertOk()
+            ->assertSee('BUKTI PRE-ORDER')
+            ->assertSee($preOrder->order_number)
+            ->assertSee('Produk Uji')
+            ->assertSee('Sisa pembayaran');
 
         $this->withSession($session)
             ->post(route('pos.store'), [
@@ -141,11 +150,14 @@ class KirisanWhatsAppTest extends TestCase
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Idempotency-Key', 'preorder-1-created')
             && str_contains($request['content']['whatsapp']['message']['message'], 'PESANAN BARU')
-            && str_contains($request['content']['whatsapp']['message']['message'], 'Produk Uji')
+            && str_contains($request['content']['whatsapp']['message']['message'], 'Produk Uji × 2 @ Rp 100 = Rp 200')
+            && ! str_contains($request['content']['whatsapp']['message']['message'], '2,000')
             && $request['target']['whatsapp'] === '6281234567890'
         );
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Idempotency-Key', 'pos-sale-1-created')
             && str_contains($request['content']['whatsapp']['message']['message'], 'TRANSAKSI BARU')
+            && str_contains($request['content']['whatsapp']['message']['message'], 'Produk Uji × 1 @ Rp 100 = Rp 100')
+            && ! str_contains($request['content']['whatsapp']['message']['message'], '1,000')
         );
     }
 
@@ -223,7 +235,7 @@ class KirisanWhatsAppTest extends TestCase
             'company_unit_id' => $unit->id,
         ];
 
-        $this->withSession($session)
+        $response = $this->withSession($session)
             ->put(route('preorders.update', $order), [
                 'customer_name' => 'Pelanggan Uji',
                 'customer_phone' => '628111222333',
@@ -238,8 +250,13 @@ class KirisanWhatsAppTest extends TestCase
                     'quantity' => 1,
                     'unit_price' => 150,
                 ]],
-            ])
-            ->assertRedirect();
+            ]);
+        $response->assertRedirect(route('preorders.receipt', $order));
+        $this->withSession($session)
+            ->get(route('preorders.receipt', $order))
+            ->assertOk()
+            ->assertSee('Buket baru')
+            ->assertSee('Warna putih');
 
         $this->withSession($session)
             ->post(route('preorders.status', $order->fresh()), ['status' => 'confirmed'])
@@ -251,6 +268,7 @@ class KirisanWhatsAppTest extends TestCase
         );
         Http::assertSent(fn (Request $request): bool => str_contains($request['content']['whatsapp']['message']['message'], 'STATUS PESANAN BERUBAH')
             && str_contains($request['content']['whatsapp']['message']['message'], 'Dikonfirmasi')
+            && str_contains($request['content']['whatsapp']['message']['message'], 'Buket baru × 1 @ Rp 150 = Rp 150')
         );
     }
 
