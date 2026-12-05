@@ -439,6 +439,7 @@ class MultiUnitPosTest extends TestCase
     public function test_custom_pos_order_is_a_preorder_with_dp_and_no_stock_reservation(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
         $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-CUSTOM', 'Bahan custom', 10, 20);
         $pickupAt = now()->addDay();
 
@@ -480,6 +481,12 @@ class MultiUnitPosTest extends TestCase
         $session = $this->userSession($user, $firstUnit);
         $pickupAt = now()->addDay();
 
+        $this->withSession($session)
+            ->get(route('preorders.create', ['pickup_date' => $pickupAt->toDateString()]))
+            ->assertOk()
+            ->assertSee('preorderAddCustomItem')
+            ->assertSee('preorder-discount-controls');
+
         $this->withSession($session)->post(route('preorders.store'), [
             'order_type' => 'custom',
             'customer_mode' => 'new',
@@ -513,6 +520,11 @@ class MultiUnitPosTest extends TestCase
         $this->assertSame(2, $order->customItems()->count());
         $this->assertSame(250.0, (float) $order->subtotal);
         $this->assertSame(50.0, (float) $order->amount_paid);
+        $this->withSession($session)
+            ->get(route('preorders.edit', $order))
+            ->assertOk()
+            ->assertSee('preorderAddCustomItem')
+            ->assertSee('Rangkaian bunga');
 
         $this->withSession($session)->put(route('preorders.update', $order), [
             'customer_name' => 'Customer Multi',
