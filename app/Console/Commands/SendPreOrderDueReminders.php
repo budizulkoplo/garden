@@ -38,7 +38,7 @@ class SendPreOrderDueReminders extends Command
                 $unit = CompanyUnit::query()
                     ->where('is_active', true)
                     ->find((int) $unitId);
-                if (! $unit) {
+                if (! $unit || blank($unit->whatsapp_notification_phone)) {
                     continue;
                 }
 

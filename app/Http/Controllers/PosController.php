@@ -561,11 +561,16 @@ class PosController extends Controller
         });
 
         $sale = PosSale::query()->with(['items', 'customer', 'companyUnit'])->findOrFail($saleId);
-        if (app(KirisanWhatsAppService::class)->sendSaleCreated($sale) === false) {
+        $notificationSent = app(KirisanWhatsAppService::class)->sendSaleCreated($sale);
+        if ($notificationSent === false) {
             return redirect()->route('pos.receipt', $saleId)->with('error', 'Transaksi tersimpan, tetapi notifikasi WhatsApp gagal dikirim. Silakan periksa log aplikasi.');
         }
 
-        return redirect()->route('pos.receipt', $saleId)->with('success', 'Transaksi berhasil disimpan. Notifikasi WhatsApp diterima oleh API Kirisan.');
+        $successMessage = $notificationSent === true
+            ? 'Transaksi berhasil disimpan. Notifikasi WhatsApp diterima oleh API Kirisan.'
+            : 'Transaksi berhasil disimpan.';
+
+        return redirect()->route('pos.receipt', $saleId)->with('success', $successMessage);
     }
 
     private function storeCustomPreOrder(Request $request): RedirectResponse

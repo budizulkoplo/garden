@@ -526,6 +526,7 @@ class MultiUnitPosTest extends TestCase
             ->assertSee('Rangkaian bunga')
             ->assertSee('data-cart-custom-property="name"', false)
             ->assertSee('data-cart-custom-property="unit_price"', false)
+            ->assertSee('Menyimpan perubahan...', false)
             ->assertSee('data-remove-custom-item=', false);
 
         $this->withSession($session)->put(route('preorders.update', $order), [

@@ -149,20 +149,13 @@ class KirisanWhatsAppTest extends TestCase
         );
     }
 
-    public function test_notification_without_a_unit_recipient_is_reported_as_failed(): void
+    public function test_notification_without_a_unit_recipient_is_skipped(): void
     {
         $unit = CompanyUnit::query()->create([
             'code' => 'TEST-WA-NO-PHONE',
             'name' => 'Toko tanpa nomor',
             'is_active' => true,
         ]);
-        Log::shouldReceive('error')
-            ->once()
-            ->with('Kirisan WhatsApp notification failed.', \Mockery::on(
-                fn (array $context): bool => $context['company_unit_id'] === $unit->id
-                    && $context['reason'] === 'Nomor WhatsApp tujuan belum diatur untuk unit ini.'
-            ));
-
         $result = app(KirisanWhatsAppService::class)->sendDueReminder(
             $unit,
             collect(),
@@ -170,7 +163,7 @@ class KirisanWhatsAppTest extends TestCase
             3
         );
 
-        $this->assertFalse($result);
+        $this->assertNull($result);
         Http::assertNothingSent();
     }
 

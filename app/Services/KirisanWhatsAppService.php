@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 
 class KirisanWhatsAppService
 {
-    public function sendSaleCreated(PosSale $sale): bool
+    public function sendSaleCreated(PosSale $sale): ?bool
     {
         $sale->loadMissing(['items', 'customer', 'companyUnit']);
 
@@ -24,7 +24,7 @@ class KirisanWhatsAppService
         );
     }
 
-    public function sendSaleUpdated(PosSale $sale, array $changes, int $auditId): bool
+    public function sendSaleUpdated(PosSale $sale, array $changes, int $auditId): ?bool
     {
         $sale->loadMissing(['items', 'customer', 'companyUnit']);
 
@@ -35,7 +35,7 @@ class KirisanWhatsAppService
         );
     }
 
-    public function sendPreOrderCreated(PosPreOrder $order): bool
+    public function sendPreOrderCreated(PosPreOrder $order): ?bool
     {
         $order->loadMissing(['items', 'customItems', 'companyUnit']);
 
@@ -46,7 +46,7 @@ class KirisanWhatsAppService
         );
     }
 
-    public function sendPreOrderUpdated(PosPreOrder $order, array $changes, int $auditId): bool
+    public function sendPreOrderUpdated(PosPreOrder $order, array $changes, int $auditId): ?bool
     {
         $order->loadMissing(['items', 'customItems', 'companyUnit']);
 
@@ -61,7 +61,7 @@ class KirisanWhatsAppService
         PosPreOrder $order,
         string $previousStatus,
         ?string $invoiceNumber = null
-    ): bool {
+    ): ?bool {
         $order->loadMissing(['items', 'customItems', 'companyUnit']);
         $statusLabels = [
             'reserved' => 'Dipesan',
@@ -91,7 +91,7 @@ class KirisanWhatsAppService
         Collection $orders,
         string $dueDate,
         int $daysBefore
-    ): bool {
+    ): ?bool {
         $lines = [
             'PENGINGAT JATUH TEMPO H-'.$daysBefore,
             "Unit: {$unit->name}",
@@ -237,10 +237,10 @@ class KirisanWhatsAppService
         return 'Rp '.number_format($amount, 0, ',', '.');
     }
 
-    private function send(CompanyUnit $unit, string $message, string $idempotencyKey): bool
+    private function send(CompanyUnit $unit, string $message, string $idempotencyKey): ?bool
     {
         if (blank($unit->whatsapp_notification_phone)) {
-            return $this->failed($unit, $idempotencyKey, 'Nomor WhatsApp tujuan belum diatur untuk unit ini.');
+            return null;
         }
 
         $phone = preg_replace('/\D+/', '', $unit->whatsapp_notification_phone);

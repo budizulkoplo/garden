@@ -272,7 +272,8 @@
                                 <div id="preorderFormError" class="preorder-form-error" role="alert" hidden></div>
                                 <div class="pos-submit-panel preorder-submit-panel">
                                     <button type="submit" id="preorderSubmit" class="btn btn-primary btn-block btn-lg">
-                                        <i class="fa fa-check-circle"></i> {{ $isEdit ? 'Simpan perubahan' : 'Simpan Pre-order' }}
+                                        <i class="fa fa-check-circle" data-submit-icon aria-hidden="true"></i>
+                                        <span data-submit-label>{{ $isEdit ? 'Simpan perubahan' : 'Simpan Pre-order' }}</span>
                                     </button>
                                     <a href="{{ route('preorders.index') }}" class="preorder-cancel-link">Batal dan kembali</a>
                                 </div>
@@ -429,6 +430,7 @@
 .preorder-submit-panel .btn{min-height:48px;border:0;border-radius:11px;background:#0aa879;box-shadow:0 7px 16px rgba(10,168,121,.18);font-size:13px;font-weight:700}
 .preorder-submit-panel .btn:hover{background:#078e68}
 .preorder-submit-panel .btn:disabled{opacity:.55}
+.preorder-submit-panel .btn.is-submitting{cursor:wait}
 .preorder-cancel-link{display:block;margin-top:10px;color:#899891;text-align:center;font-size:11px}
 .preorder-form-error{margin:0 0 10px;padding:9px 10px;border-radius:8px;background:#fff0f1;color:#a84149;font-size:11px}
 .preorder-audit-wrapper{max-width:1680px;margin:0 auto;padding-top:0}
@@ -499,6 +501,9 @@
     const newCustomerPanel = document.getElementById('preorderNewCustomerPanel');
     const existingCustomerPanel = document.getElementById('preorderExistingCustomerPanel');
     const errorBox = document.getElementById('preorderFormError');
+    const submitButton = document.getElementById('preorderSubmit');
+    const submitIcon = submitButton.querySelector('[data-submit-icon]');
+    const submitLabel = submitButton.querySelector('[data-submit-label]');
     const downPaymentField = document.getElementById('preorderDownPayment');
     const downPaymentMethodGroup = document.getElementById('preorderDownPaymentMethodGroup');
     const downPaymentMethod = document.getElementById('preorderDownPaymentMethod');
@@ -506,6 +511,7 @@
     let activeType = form.dataset.orderType === 'custom' ? 'custom' : 'product';
     let customerMode = customerModeField ? customerModeField.value : 'new';
     let activeCategory = 'Semua';
+    let submissionStarted = false;
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
@@ -857,6 +863,11 @@
         });
     }
     form.addEventListener('submit', (event) => {
+        if (submissionStarted) {
+            event.preventDefault();
+            return;
+        }
+
         errorBox.hidden = true;
         const { subtotal, discount, total } = calculateTotals();
         const downPayment = downPaymentField ? Number(downPaymentField.value) || 0 : amountPaid;
@@ -900,7 +911,15 @@
         if (editMode && total <= amountPaid) {
             event.preventDefault();
             showError('Total baru harus lebih besar dari DP yang sudah dibayarkan.');
+            return;
         }
+
+        submissionStarted = true;
+        submitButton.disabled = true;
+        submitButton.classList.add('is-submitting');
+        submitButton.setAttribute('aria-busy', 'true');
+        submitIcon.className = 'fa fa-spinner fa-spin';
+        submitLabel.textContent = editMode ? 'Menyimpan perubahan...' : 'Menyimpan pre-order...';
     });
 
     renderCategories();
