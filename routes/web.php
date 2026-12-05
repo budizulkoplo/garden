@@ -54,6 +54,7 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::get('/pos/{sale}/nota', [PosController::class, 'receipt'])->name('pos.receipt');
     Route::get('/pos/{sale}/nota/pdf', [PosController::class, 'receiptPdf'])->name('pos.receipt.pdf');
     Route::get('/pre-order', [PosPreOrderController::class, 'index'])->name('preorders.index');
+    Route::get('/pre-order/create', [PosPreOrderController::class, 'create'])->name('preorders.create');
     Route::post('/pre-order/notifikasi/dibaca', [PosPreOrderController::class, 'markNotificationsRead'])->name('preorders.notifications.read');
     Route::post('/pre-order', [PosPreOrderController::class, 'store'])->name('preorders.store');
     Route::get('/pre-order/{preOrder}/edit', [PosPreOrderController::class, 'edit'])->name('preorders.edit');

@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -39,7 +40,7 @@ class PosPreOrderController extends Controller
         $monthEnd = $monthStart->copy()->endOfMonth()->endOfDay();
 
         $orders = PosPreOrder::query()
-            ->with('items')
+            ->with(['items', 'customItems'])
             ->whereBetween('pickup_at', [$monthStart, $monthEnd])
             ->orderBy('pickup_at')
             ->get();
@@ -57,15 +58,20 @@ class PosPreOrderController extends Controller
                 'title' => $order->title,
                 'total' => (float) $order->total,
                 'payment_status' => $order->payment_status,
-                'items' => $order->items->map(fn ($item) => [
-                    'name' => $item->product_name,
-                    'quantity' => (float) $item->quantity,
-                ])->values(),
+                'items' => $order->order_type === 'custom'
+                    ? $order->customItems->map(fn ($item) => [
+                        'name' => $item->name,
+                        'quantity' => (float) $item->quantity,
+                    ])->values()
+                    : $order->items->map(fn ($item) => [
+                        'name' => $item->product_name,
+                        'quantity' => (float) $item->quantity,
+                    ])->values(),
             ])->values())
             ->toArray();
 
         $pickupOrders = PosPreOrder::query()
-            ->with('items')
+            ->with(['items', 'customItems'])
             ->whereNotIn('status', ['completed', 'cancelled'])
             ->where('pickup_at', '<=', now()->addDays(3)->endOfDay())
             ->orderBy('pickup_at')
@@ -88,6 +94,24 @@ class PosPreOrderController extends Controller
                 ->whereNotIn('status', ['completed', 'cancelled'])
                 ->whereDate('pickup_at', today())
                 ->count(),
+            'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
+            'products' => Product::query()->with(['ingredients', 'category'])->where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        $validated = $request->validate([
+            'pickup_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ]);
+        $pickupAt = Carbon::parse($validated['pickup_date'] ?? today()->toDateString())->setTime(12, 0);
+        if ($pickupAt->lessThanOrEqualTo(now())) {
+            $pickupAt = now()->addHour()->startOfMinute();
+        }
+
+        return view('preorders.create', [
+            'pageTitle' => 'Buat Pre-order',
+            'pickupAt' => $pickupAt->format('Y-m-d\TH:i'),
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
             'products' => Product::query()->with(['ingredients', 'category'])->where('is_active', true)->orderBy('name')->get(),
         ]);
@@ -355,7 +379,7 @@ class PosPreOrderController extends Controller
     private function storeCustomPreOrder(Request $request): RedirectResponse
     {
         $unitId = (int) $request->session()->get('company_unit_id');
-        $validated = $request->validate([
+        $rules = [
             'order_type' => ['required', Rule::in(['custom'])],
             'customer_mode' => ['required', Rule::in(['existing', 'new'])],
             'pickup_at' => ['required', 'date', 'after_or_equal:now'],
@@ -363,18 +387,33 @@ class PosPreOrderController extends Controller
             'customer_name' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:255'],
             'customer_phone' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:50'],
             'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
-            'custom_title' => ['required', 'string', 'max:255'],
-            'custom_description' => ['required', 'string', 'max:5000'],
-            'custom_specifications' => ['required', 'string', 'max:5000'],
-            'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
             'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ];
+        if ($request->exists('custom_items')) {
+            $rules += [
+                'custom_items' => ['required', 'array', 'min:1'],
+                'custom_items.*.name' => ['required', 'string', 'max:255'],
+                'custom_items.*.description' => ['required', 'string', 'max:5000'],
+                'custom_items.*.specifications' => ['required', 'string', 'max:5000'],
+                'custom_items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
+                'custom_items.*.unit_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            ];
+        } else {
+            $rules += [
+                'custom_title' => ['required', 'string', 'max:255'],
+                'custom_description' => ['required', 'string', 'max:5000'],
+                'custom_specifications' => ['required', 'string', 'max:5000'],
+                'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            ];
+        }
+        $validated = $request->validate($rules);
 
-        $subtotal = (float) $validated['estimated_price'];
+        $customItems = $this->validatedCustomItems($validated);
+        $subtotal = array_sum(array_column($customItems, 'subtotal'));
         $discountType = $validated['discount_type'] ?? 'amount';
         $discountValue = (float) ($validated['discount'] ?? 0);
         if ($discountType === 'percent' && $discountValue > 100) {
@@ -396,7 +435,7 @@ class PosPreOrderController extends Controller
         }
 
         $pickupAt = Carbon::parse($validated['pickup_at']);
-        DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $subtotal, $discount, $discountType, $discountValue, $total, $downPayment): void {
+        DB::transaction(function () use ($validated, $customItems, $request, $unitId, $pickupAt, $subtotal, $discount, $discountType, $discountValue, $total, $downPayment): void {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
             $customer = $validated['customer_mode'] === 'existing'
                 ? Customer::query()->where('is_active', true)->findOrFail((int) $validated['customer_id'])
@@ -407,14 +446,15 @@ class PosPreOrderController extends Controller
                     'is_active' => true,
                 ]);
             $sequence = PosPreOrder::query()->whereDate('pickup_at', $pickupAt->toDateString())->count() + 1;
+                $firstItem = $customItems[0];
             $order = PosPreOrder::query()->create([
                 'company_unit_id' => $unit->id,
                 'customer_id' => $customer->id,
                 'order_number' => sprintf('PRE-%s-%s-%04d', $unit->code, $pickupAt->format('Ymd'), $sequence),
                 'order_type' => 'custom',
-                'title' => $validated['custom_title'],
-                'description' => $validated['custom_description'],
-                'specifications' => $validated['custom_specifications'],
+                'title' => $this->customOrderTitle($customItems),
+                'description' => $firstItem['description'],
+                'specifications' => $firstItem['specifications'],
                 'pickup_at' => $pickupAt,
                 'customer_name' => $customer->name,
                 'customer_phone' => $customer->phone ?? ($validated['customer_phone'] ?? null),
@@ -429,6 +469,10 @@ class PosPreOrderController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => (int) $request->session()->get('user_id'),
             ]);
+
+            foreach ($customItems as $item) {
+                $order->customItems()->create(array_merge(['company_unit_id' => $unit->id], $item));
+            }
 
             if ($downPayment > 0) {
                 PosPreOrderPayment::query()->create([
@@ -449,6 +493,45 @@ class PosPreOrderController extends Controller
             ->with('success', 'Pre-order custom berhasil dibuat.');
     }
 
+    private function validatedCustomItems(array $validated): array
+    {
+        if (isset($validated['custom_items'])) {
+            return array_map(static function (array $item): array {
+                $quantity = (float) $item['quantity'];
+                $unitPrice = (float) $item['unit_price'];
+
+                return [
+                    'name' => $item['name'],
+                    'description' => $item['description'],
+                    'specifications' => $item['specifications'],
+                    'quantity' => $quantity,
+                    'unit_price' => $unitPrice,
+                    'subtotal' => round($quantity * $unitPrice, 2),
+                ];
+            }, $validated['custom_items']);
+        }
+
+        $unitPrice = (float) $validated['estimated_price'];
+
+        return [[
+            'name' => $validated['custom_title'] ?? $validated['title'],
+            'description' => $validated['custom_description'] ?? $validated['description'],
+            'specifications' => $validated['custom_specifications'] ?? $validated['specifications'],
+            'quantity' => 1,
+            'unit_price' => $unitPrice,
+            'subtotal' => round($unitPrice, 2),
+        ]];
+    }
+
+    private function customOrderTitle(array $items): string
+    {
+        if (count($items) === 1) {
+            return $items[0]['name'];
+        }
+
+        return Str::limit($items[0]['name'] . ' +' . (count($items) - 1) . ' item lainnya', 255, '...');
+    }
+
     public function edit(PosPreOrder $preOrder): View
     {
         if (! in_array($preOrder->status, ['reserved', 'confirmed', 'ready'], true)) {
@@ -459,8 +542,12 @@ class PosPreOrderController extends Controller
 
         return view('preorders.edit', [
             'pageTitle' => 'Edit Pre-order',
-            'order' => $preOrder->load(['items', 'customer', 'audits.user']),
-            'products' => Product::query()->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $existingProductIds))->orderBy('name')->get(),
+            'order' => $preOrder->load(['items', 'customItems', 'customer', 'audits.user']),
+            'products' => Product::query()
+                ->with(['ingredients', 'category'])
+                ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $existingProductIds))
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 
@@ -479,12 +566,23 @@ class PosPreOrderController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
         if ($preOrder->order_type === 'custom') {
-            $rules += [
-                'title' => ['required', 'string', 'max:255'],
-                'description' => ['required', 'string', 'max:5000'],
-                'specifications' => ['required', 'string', 'max:5000'],
-                'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-            ];
+            if ($request->exists('custom_items')) {
+                $rules += [
+                    'custom_items' => ['required', 'array', 'min:1'],
+                    'custom_items.*.name' => ['required', 'string', 'max:255'],
+                    'custom_items.*.description' => ['required', 'string', 'max:5000'],
+                    'custom_items.*.specifications' => ['required', 'string', 'max:5000'],
+                    'custom_items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
+                    'custom_items.*.unit_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+                ];
+            } else {
+                $rules += [
+                    'title' => ['required', 'string', 'max:255'],
+                    'description' => ['required', 'string', 'max:5000'],
+                    'specifications' => ['required', 'string', 'max:5000'],
+                    'estimated_price' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+                ];
+            }
         } else {
             $rules += [
                 'items' => ['required', 'array', 'min:1'],
@@ -493,14 +591,19 @@ class PosPreOrderController extends Controller
             ];
         }
         $validated = $request->validate($rules);
+        $customItems = $preOrder->order_type === 'custom'
+            ? $this->validatedCustomItems($validated)
+            : [];
 
-        DB::transaction(function () use ($validated, $request, $preOrder): void {
-            $order = PosPreOrder::query()->with(['items', 'customer'])->lockForUpdate()->findOrFail($preOrder->id);
+        DB::transaction(function () use ($validated, $customItems, $request, $preOrder): void {
+            $order = PosPreOrder::query()->with(['items', 'customItems', 'customer'])->lockForUpdate()->findOrFail($preOrder->id);
             if (! in_array($order->status, ['reserved', 'confirmed', 'ready'], true)) {
                 throw ValidationException::withMessages(['preOrder' => 'Status pre-order sudah berubah dan tidak bisa diedit.']);
             }
             $beforeItems = $order->order_type === 'custom'
-                ? [sprintf('%s — Rp %s', $order->title, number_format((float) $order->subtotal, 0, ',', '.'))]
+                ? ($order->customItems->isNotEmpty()
+                    ? $order->customItems->map(fn ($item) => sprintf('%s × %s @ Rp %s', $item->name, number_format((float) $item->quantity, 3, ',', '.'), number_format((float) $item->unit_price, 0, ',', '.')))->all()
+                    : [sprintf('%s — Rp %s', $order->title, number_format((float) $order->subtotal, 0, ',', '.'))])
                 : $order->items->map(fn ($item) => sprintf('%s × %s @ Rp %s', $item->product_name, number_format((float) $item->quantity, 3, ',', '.'), number_format((float) $item->unit_price, 0, ',', '.')))->all();
             $before = [
                 'customer_name' => (string) $order->customer_name,
@@ -529,7 +632,7 @@ class PosPreOrderController extends Controller
             $oldIngredientNet = $oldIngredientMoves->groupBy('ingredient_id')->map(fn (Collection $moves) => $moves->sum(fn ($move) => (float) $move->quantity));
 
             if ($order->order_type === 'custom') {
-                $subtotal = (float) $validated['estimated_price'];
+                $subtotal = array_sum(array_column($customItems, 'subtotal'));
             } else {
                 $grouped = collect($validated['items'])->groupBy(fn (array $item) => (int) $item['product_id'])
                     ->map(fn (SupportCollection $items) => $items->sum(fn (array $item) => (float) $item['quantity']));
@@ -596,23 +699,29 @@ class PosPreOrderController extends Controller
                     if ($product->ingredients->isNotEmpty()) $product->update(['cost_price' => $line['unit_cost']]);
                     $order->items()->create(['company_unit_id' => $order->company_unit_id, 'product_id' => $product->id, 'product_name' => $product->name, 'sku' => $product->sku, 'quantity' => $quantity, 'unit_price' => $product->selling_price, 'unit_cost' => $line['unit_cost'], 'subtotal' => $line['subtotal'], 'stock_reserved' => $product->track_stock]);
                 }
+            } else {
+                $order->customItems()->delete();
+                foreach ($customItems as $item) {
+                    $order->customItems()->create(array_merge(['company_unit_id' => $order->company_unit_id], $item));
+                }
             }
             $customerId = $order->customer_id;
             if ($order->customer && ($validated['customer_name'] !== $order->customer->name || ($validated['customer_phone'] ?? null) !== $order->customer->phone)) {
                 $customerId = null;
             }
+            $customSummary = $order->order_type === 'custom' ? $customItems[0] : null;
             $order->update([
                 'customer_id' => $customerId,
                 'customer_name' => $validated['customer_name'], 'customer_phone' => $validated['customer_phone'] ?? null,
                 'pickup_at' => Carbon::parse($validated['pickup_at']), 'subtotal' => $subtotal, 'discount' => $discount,
                 'discount_type' => $discountType, 'discount_value' => $discountValue, 'total' => $total,
                 'payment_status' => (float) $order->amount_paid > 0 ? 'dp' : 'unpaid', 'notes' => $validated['notes'] ?? null,
-                'title' => $order->order_type === 'custom' ? $validated['title'] : $order->title,
-                'description' => $order->order_type === 'custom' ? $validated['description'] : $order->description,
-                'specifications' => $order->order_type === 'custom' ? $validated['specifications'] : $order->specifications,
+                'title' => $order->order_type === 'custom' ? $this->customOrderTitle($customItems) : $order->title,
+                'description' => $order->order_type === 'custom' ? $customSummary['description'] : $order->description,
+                'specifications' => $order->order_type === 'custom' ? $customSummary['specifications'] : $order->specifications,
             ]);
             $newItems = $order->order_type === 'custom'
-                ? [sprintf('%s — Rp %s', $validated['title'], number_format((float) $validated['estimated_price'], 0, ',', '.'))]
+                ? array_map(fn ($item) => sprintf('%s × %s @ Rp %s', $item['name'], number_format((float) $item['quantity'], 3, ',', '.'), number_format((float) $item['unit_price'], 0, ',', '.')), $customItems)
                 : array_map(fn ($line) => sprintf('%s × %s @ Rp %s', $line['product']->name, number_format((float) $line['quantity'], 3, ',', '.'), number_format((float) $line['product']->selling_price, 0, ',', '.')), $lines);
             $money = fn ($amount) => 'Rp ' . number_format((float) $amount, 0, ',', '.');
             $change = static function (array &$changes, string $key, string $label, string $before, string $after): void {
@@ -629,9 +738,9 @@ class PosPreOrderController extends Controller
             $change($changes, 'discount', 'Diskon', $discountLabel($before['discount_type'], $before['discount_value'], $before['discount']), $discountLabel($discountType, $discountValue, $discount));
             $change($changes, 'notes', 'Catatan', $before['notes'], (string) (($validated['notes'] ?? '') ?: '(kosong)'));
             if ($order->order_type === 'custom') {
-                $change($changes, 'title', 'Nama pesanan', $before['title'], (string) $validated['title']);
-                $change($changes, 'description', 'Deskripsi', $before['description'], (string) $validated['description']);
-                $change($changes, 'specifications', 'Spesifikasi', $before['specifications'], (string) $validated['specifications']);
+                $change($changes, 'title', 'Nama pesanan', $before['title'], $this->customOrderTitle($customItems));
+                $change($changes, 'description', 'Deskripsi', $before['description'], (string) $customSummary['description']);
+                $change($changes, 'specifications', 'Spesifikasi', $before['specifications'], (string) $customSummary['specifications']);
             }
             if ($changes !== []) PosPreOrderAudit::query()->create(['company_unit_id' => $order->company_unit_id, 'pos_preorder_id' => $order->id, 'user_id' => (int) $request->session()->get('user_id'), 'changes' => $changes]);
         });
@@ -652,7 +761,7 @@ class PosPreOrderController extends Controller
         $completedSaleId = null;
         DB::transaction(function () use ($validated, $request, $preOrder, &$completedSaleId): void {
             $order = PosPreOrder::query()
-                ->with('items')
+                ->with(['items', 'customItems'])
                 ->lockForUpdate()
                 ->findOrFail($preOrder->id);
             $transitions = [
@@ -750,16 +859,33 @@ class PosPreOrderController extends Controller
                 ]);
 
                 if ($order->order_type === 'custom') {
-                    $sale->items()->create([
-                        'company_unit_id' => $unit->id,
-                        'item_type' => 'custom',
-                        'product_name' => $order->title,
-                        'sku' => 'CUSTOM',
-                        'quantity' => 1,
-                        'unit_price' => $order->total,
-                        'unit_cost' => 0,
-                        'subtotal' => $order->total,
-                    ]);
+                    if ($order->customItems->isEmpty()) {
+                        $sale->items()->create([
+                            'company_unit_id' => $unit->id,
+                            'item_type' => 'custom',
+                            'product_name' => $order->title,
+                            'item_description' => trim(implode("\n", array_filter([$order->description, $order->specifications]))),
+                            'sku' => 'CUSTOM',
+                            'quantity' => 1,
+                            'unit_price' => $order->subtotal,
+                            'unit_cost' => 0,
+                            'subtotal' => $order->subtotal,
+                        ]);
+                    } else {
+                        foreach ($order->customItems as $item) {
+                            $sale->items()->create([
+                                'company_unit_id' => $unit->id,
+                                'item_type' => 'custom',
+                                'product_name' => $item->name,
+                                'item_description' => trim(implode("\n", array_filter([$item->description, $item->specifications]))),
+                                'sku' => 'CUSTOM',
+                                'quantity' => $item->quantity,
+                                'unit_price' => $item->unit_price,
+                                'unit_cost' => 0,
+                                'subtotal' => $item->subtotal,
+                            ]);
+                        }
+                    }
                 } else {
                     foreach ($order->items as $item) {
                         $sale->items()->create([

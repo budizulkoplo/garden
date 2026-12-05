@@ -30,7 +30,7 @@
 <div class="row border-bottom">
     <nav class="navbar navbar-static-top white-bg" role="navigation" style="margin-bottom: 0">
         <div class="navbar-header">
-            <a class="navbar-minimalize minimalize-styl-2 btn btn-primary " href="#"><i class="fa fa-bars"></i> </a>
+            <a class="navbar-minimalize minimalize-styl-2 btn btn-primary " href="#" aria-label="Buka atau tutup menu" aria-controls="side-menu" aria-expanded="false"><i class="fa fa-bars"></i></a>
             <a class="garden-system-brand" href="{{ route('dashboard') }}">
                 @if ($activeCompanyUnit?->logo_url)
                     <img src="{{ $activeCompanyUnit->logo_url }}" alt="{{ $activeCompanyUnit->name }} logo">

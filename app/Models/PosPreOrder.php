@@ -60,6 +60,11 @@ class PosPreOrder extends Model
         return $this->hasMany(PosPreOrderItem::class, 'pos_preorder_id');
     }
 
+    public function customItems(): HasMany
+    {
+        return $this->hasMany(PosPreOrderCustomItem::class, 'pos_preorder_id');
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(PosPreOrderPayment::class, 'pos_preorder_id');

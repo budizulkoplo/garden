@@ -204,7 +204,7 @@
                         <div class="pickup-order-list" id="pickupOrderList">
                             @forelse($pickupOrders as $pickupOrder)
                                 <button type="button" class="pickup-order-option" data-pickup-order="{{ $pickupOrder->id }}" data-action="{{ route('preorders.status', $pickupOrder) }}" data-search="{{ strtolower($pickupOrder->order_number.' '.$pickupOrder->customer_name.' '.$pickupOrder->customer_phone) }}" data-balance="{{ (float)$pickupOrder->balance_due }}" data-label="{{ $pickupOrder->order_number }} · {{ $pickupOrder->customer_name }}">
-                                    <strong><i class="fa fa-file-text-o"></i> {{ $pickupOrder->order_number }}</strong><span><i class="fa fa-user"></i> {{ $pickupOrder->customer_name }} - <i class="fa fa-clock-o"></i> {{ $pickupOrder->pickup_at->format('d/m/Y H:i') }}</span><small><i class="fa fa-cubes"></i> {{ $pickupOrder->items->map(fn($item) => $item->product_name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') ?: $pickupOrder->title }} - <i class="fa fa-credit-card"></i> Sisa Rp {{ number_format((float)$pickupOrder->balance_due,0,',','.') }}</small>
+                                    <strong><i class="fa fa-file-text-o"></i> {{ $pickupOrder->order_number }}</strong><span><i class="fa fa-user"></i> {{ $pickupOrder->customer_name }} - <i class="fa fa-clock-o"></i> {{ $pickupOrder->pickup_at->format('d/m/Y H:i') }}</span><small><i class="fa fa-cubes"></i> {{ $pickupOrder->order_type === 'custom' && $pickupOrder->customItems->isNotEmpty() ? $pickupOrder->customItems->map(fn($item) => $item->name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') : ($pickupOrder->items->map(fn($item) => $item->product_name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') ?: $pickupOrder->title) }} - <i class="fa fa-credit-card"></i> Sisa Rp {{ number_format((float)$pickupOrder->balance_due,0,',','.') }}</small>
                                 </button>
                             @empty
                                 <p class="text-muted" id="pickupOrderEmpty">Tidak ada pre-order siap diambil yang menunggu pelunasan.</p>
@@ -848,6 +848,82 @@
             #posForm #customOrderPanel .row > .col-sm-4 { grid-column:1; grid-row:2; }
             #posForm #customOrderPanel .row > .col-sm-8 { grid-column:2; grid-row:2; }
             #posForm #customOrderPanel .row > .col-sm-12 { grid-column:1 / -1; grid-row:3; }
+        }
+
+        @media (max-width:767px) {
+            .pos-layout > .col-lg-8 { padding:0; }
+            .pos-layout > .col-lg-8 > .ibox > .ibox-content { padding:12px !important; }
+            #posForm { display:flex !important; width:100% !important; max-width:100% !important; flex-direction:column !important; gap:12px; }
+            #posForm > .pos-left-column { display:flex !important; width:100% !important; min-width:0; flex:none !important; flex-direction:column; gap:12px; }
+            #posForm > .pos-left-column > .pos-catalog-column,
+            #posForm > .pos-left-column > .pos-payment-column,
+            #posForm > .pos-order-column { width:100% !important; max-width:none !important; min-width:0 !important; position:static !important; }
+            #posForm > .pos-left-column > .pos-catalog-column > .sale-mode-panel:not([hidden]) {
+                display:block !important;
+                height:auto !important;
+                min-height:0 !important;
+                max-height:none !important;
+                overflow:visible !important;
+            }
+            #posForm #posProductPicker,
+            #posForm #posIngredientPicker {
+                height:auto !important;
+                max-height:none !important;
+                min-height:0 !important;
+                overflow:visible !important;
+            }
+            #posForm .pos-mobile-next {
+                display:flex !important;
+                position:static !important;
+                width:100% !important;
+                height:auto !important;
+                min-height:44px;
+                align-items:center;
+                justify-content:center;
+                flex:none !important;
+                margin:12px 0 0;
+            }
+            #posForm > .pos-left-column > .pos-payment-column {
+                display:block !important;
+                height:auto !important;
+                min-height:0 !important;
+                margin:0 !important;
+            }
+            #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields {
+                display:grid !important;
+                width:100% !important;
+                max-width:100% !important;
+                height:auto !important;
+                min-height:0 !important;
+                grid-template-columns:repeat(2, minmax(0, 1fr)) !important;
+                gap:0 10px !important;
+                margin:0 !important;
+                padding:12px !important;
+                box-sizing:border-box;
+            }
+            #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields > .form-group {
+                float:none !important;
+                width:auto !important;
+                min-width:0;
+                margin:0 0 12px !important;
+                padding:0 !important;
+            }
+            #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields > #directPaymentFields {
+                grid-column:1 / -1 !important;
+            }
+            #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields > #discountGroup,
+            #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields > #cashReceivedGroup {
+                grid-column:auto !important;
+            }
+            #posForm > .pos-order-column { margin-top:0 !important; }
+            #posForm > .pos-order-column > .pos-order-card {
+                height:auto !important;
+                min-height:0 !important;
+                max-height:none !important;
+            }
+            #posForm > .pos-order-column > .pos-order-summary { margin-top:0; }
+            #posForm .pos-total-row { position:static !important; }
+            #posForm .pos-cart-list { max-height:280px; }
         }
     </style>
     <script>

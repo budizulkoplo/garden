@@ -40,7 +40,7 @@
     <div class="meta-row"><strong>Customer</strong><span>{{ $sale->customer?->name ?? $preOrder?->customer_name ?? 'Umum' }}</span></div>
     <div class="meta-row"><strong>Pembayaran</strong><span>{{ strtoupper($sale->payment_method) }}</span></div>
     @if ($preOrder)<div class="meta-row"><strong>Pre-order</strong><span>{{ $preOrder->order_number }}</span></div>@endif
-    @if ($preOrder?->order_type === 'custom')
+    @if ($preOrder?->order_type === 'custom' && $preOrder->customItems->isEmpty())
         <div class="custom-details"><strong>{{ $preOrder->title }}</strong><br>{{ $preOrder->description }}<br>{{ $preOrder->specifications }}</div>
     @endif
     <table><tbody>

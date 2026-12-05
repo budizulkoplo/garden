@@ -190,7 +190,8 @@ class MultiUnitPosTest extends TestCase
         $this->withSession($this->userSession($user, $firstUnit))
             ->get(route('preorders.index'))
             ->assertOk()
-            ->assertSee('Kalender Pre-order')
+            ->assertSee('Buat Pre-order')
+            ->assertDontSee('Kalender Pre-order')
             ->assertSee('Pengambilan mendekat')
             ->assertSee('Daisy Creative logo')
             ->assertSee(asset('da.jpeg'), false);
@@ -469,6 +470,104 @@ class MultiUnitPosTest extends TestCase
             'pos_preorder_id' => $order->id,
             'payment_type' => 'dp',
             'amount' => 100,
+        ]);
+    }
+
+    public function test_custom_preorder_supports_multiple_items_through_edit_and_pickup(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
+        $session = $this->userSession($user, $firstUnit);
+        $pickupAt = now()->addDay();
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'order_type' => 'custom',
+            'customer_mode' => 'new',
+            'pickup_at' => $pickupAt->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer Multi',
+            'customer_phone' => '08123456789',
+            'customer_address' => 'Alamat customer',
+            'custom_items' => [
+                [
+                    'name' => 'Rangkaian bunga',
+                    'description' => 'Bunga segar',
+                    'specifications' => 'Warna putih',
+                    'quantity' => 2,
+                    'unit_price' => 100,
+                ],
+                [
+                    'name' => 'Kartu ucapan',
+                    'description' => 'Kartu custom',
+                    'specifications' => 'Ukuran kecil',
+                    'quantity' => 1,
+                    'unit_price' => 50,
+                ],
+            ],
+            'discount_type' => 'amount',
+            'discount' => 0,
+            'down_payment' => 50,
+            'down_payment_method' => 'transfer',
+        ])->assertRedirect(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]));
+
+        $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(2, $order->customItems()->count());
+        $this->assertSame(250.0, (float) $order->subtotal);
+        $this->assertSame(50.0, (float) $order->amount_paid);
+
+        $this->withSession($session)->put(route('preorders.update', $order), [
+            'customer_name' => 'Customer Multi',
+            'customer_phone' => '08123456789',
+            'pickup_at' => $pickupAt->format('Y-m-d\TH:i'),
+            'discount_type' => 'amount',
+            'discount' => 25,
+            'custom_items' => [
+                [
+                    'name' => 'Rangkaian bunga',
+                    'description' => 'Bunga segar pilihan',
+                    'specifications' => 'Warna putih',
+                    'quantity' => 2,
+                    'unit_price' => 100,
+                ],
+                [
+                    'name' => 'Kartu ucapan',
+                    'description' => 'Kartu custom',
+                    'specifications' => 'Ukuran kecil',
+                    'quantity' => 1,
+                    'unit_price' => 50,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame(175.0, $order->balance_due);
+        $this->assertSame(50.0, (float) $order->amount_paid);
+
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'ready',
+        ])->assertSessionHas('success');
+
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'completed',
+            'payment_method' => 'cash',
+            'amount_received' => 175,
+        ])->assertSessionHas('success');
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(2, $sale->items()->count());
+        $this->assertSame('225.00', $sale->total);
+        $this->assertDatabaseHas('pos_sale_items', [
+            'pos_sale_id' => $sale->id,
+            'item_type' => 'custom',
+            'product_name' => 'Rangkaian bunga',
+            'quantity' => 2,
+            'subtotal' => 200,
+        ]);
+        $this->assertDatabaseHas('pos_sale_items', [
+            'pos_sale_id' => $sale->id,
+            'item_type' => 'custom',
+            'product_name' => 'Kartu ucapan',
+            'quantity' => 1,
+            'subtotal' => 50,
         ]);
     }
 

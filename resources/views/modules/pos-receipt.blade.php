@@ -57,7 +57,7 @@
             <div class="meta-row"><strong>Pembayaran</strong><span>{{ strtoupper($sale->payment_method) }}</span></div>
             @if ($preOrder)<div class="meta-row"><strong>Pre-order</strong><span>{{ $preOrder->order_number }}</span></div>@endif
         </section>
-        @if ($preOrder?->order_type === 'custom')
+        @if ($preOrder?->order_type === 'custom' && $preOrder->customItems->isEmpty())
             <section class="custom-details">
                 <strong>{{ $preOrder->title }}</strong><br>{{ $preOrder->description }}<br>{{ $preOrder->specifications }}
             </section>

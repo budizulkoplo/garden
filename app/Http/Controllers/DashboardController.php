@@ -43,7 +43,7 @@ class DashboardController extends Controller
                 ->whereDate('pickup_at', today())
                 ->count(),
             'pickupNotifications' => PosPreOrder::query()
-                ->with('items')
+                ->with(['items', 'customItems'])
                 ->whereNotIn('status', ['completed', 'cancelled'])
                 ->where('pickup_at', '<=', now()->addDays(3)->endOfDay())
                 ->orderBy('pickup_at')

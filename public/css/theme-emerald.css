@@ -406,4 +406,41 @@ body.mini-navbar .navbar-static-side .nav > li.active {
     .simple-modal-footer {
         padding: 14px;
     }
+
+    body.body-small.mini-navbar #page-wrapper {
+        margin-left: 0 !important;
+    }
+
+    body.body-small.mini-navbar .navbar-static-side {
+        display: none !important;
+    }
+
+    body.mobile-menu-open {
+        overflow: hidden;
+    }
+
+    body.mobile-menu-open::before {
+        position: fixed;
+        z-index: 2000;
+        inset: 0;
+        background: rgba(2, 44, 34, .48);
+        content: "";
+    }
+
+    body.body-small.mobile-menu-open .navbar-static-side {
+        display: block !important;
+        position: fixed;
+        z-index: 2001;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(280px, 85vw) !important;
+        max-width: 85vw;
+        height: 100vh;
+        box-shadow: 8px 0 24px rgba(2, 44, 34, .2);
+    }
+
+    body.mobile-menu-open .navbar-static-side .nav-section-title {
+        display: block !important;
+    }
 }

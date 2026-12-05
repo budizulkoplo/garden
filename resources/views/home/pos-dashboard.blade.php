@@ -50,7 +50,13 @@
                                         <small>{{ $order->order_number }} · {{ $order->pickup_at->format('d/m/Y H:i') }}</small>
                                         <small>
                                             @if ($order->order_type === 'custom')
-                                                Custom: {{ $order->title }}
+                                                @if ($order->customItems->isNotEmpty())
+                                                    @foreach ($order->customItems as $item)
+                                                        {{ $item->name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}@if (! $loop->last), @endif
+                                                    @endforeach
+                                                @else
+                                                    Custom: {{ $order->title }}
+                                                @endif
                                             @else
                                             @foreach ($order->items as $item)
                                                 {{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}@if (! $loop->last), @endif

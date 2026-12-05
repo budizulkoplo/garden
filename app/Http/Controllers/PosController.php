@@ -32,7 +32,7 @@ class PosController extends Controller
             'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
             'sales' => PosSale::query()->with(['customer', 'cashier'])->latest('sale_date')->limit(20)->get(),
-            'pickupOrders' => PosPreOrder::query()->with('items')->where('status', 'ready')->whereColumn('amount_paid', '<', 'total')->orderBy('pickup_at')->limit(100)->get(),
+            'pickupOrders' => PosPreOrder::query()->with(['items', 'customItems'])->where('status', 'ready')->whereColumn('amount_paid', '<', 'total')->orderBy('pickup_at')->limit(100)->get(),
             'unit' => CompanyUnit::query()->findOrFail(session('company_unit_id')),
         ]);
     }
@@ -671,7 +671,7 @@ class PosController extends Controller
 
     public function receipt(PosSale $sale): View
     {
-        $preOrder = PosPreOrder::query()->with('payments')->where('pos_sale_id', $sale->id)->first();
+        $preOrder = PosPreOrder::query()->with(['payments', 'customItems'])->where('pos_sale_id', $sale->id)->first();
 
         return view('modules.pos-receipt', [
             'sale' => $sale->load(['items', 'customer', 'cashier', 'companyUnit']),
@@ -681,7 +681,7 @@ class PosController extends Controller
 
     public function receiptPdf(PosSale $sale)
     {
-        $preOrder = PosPreOrder::query()->with('payments')->where('pos_sale_id', $sale->id)->first();
+        $preOrder = PosPreOrder::query()->with(['payments', 'customItems'])->where('pos_sale_id', $sale->id)->first();
         $sale->load(['items', 'customer', 'cashier', 'companyUnit']);
         $logoPath = $sale->companyUnit->logo_path;
         $logoFile = $logoPath

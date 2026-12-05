@@ -2421,7 +2421,8 @@ $(document).ready(function () {
 
     // Add body-small class if window less than 768px
     if ($(this).width() < 769) {
-        $('body').addClass('body-small')
+        $('body').addClass('body-small').removeClass('mini-navbar mobile-menu-open');
+        $('.navbar-minimalize').attr('aria-expanded', 'false');
     } else {
         $('body').removeClass('body-small')
     }
@@ -2462,10 +2463,45 @@ $(document).ready(function () {
     });
 
     // Minimalize menu
-    $('.navbar-minimalize').on('click', function () {
-        $("body").toggleClass("mini-navbar");
+    $('.navbar-minimalize').on('click', function (event) {
+        event.preventDefault();
+        var body = $('body');
+        if (body.hasClass('body-small')) {
+            body.removeClass('mini-navbar');
+            var isOpen = body.toggleClass('mobile-menu-open').hasClass('mobile-menu-open');
+            $(this).attr('aria-expanded', isOpen ? 'true' : 'false');
+            return;
+        }
+
+        body.removeClass('mobile-menu-open').toggleClass('mini-navbar');
+        $(this).attr('aria-expanded', body.hasClass('mini-navbar') ? 'false' : 'true');
         SmoothlyMenu();
 
+    });
+
+    $(document).on('click', function (event) {
+        var body = $('body');
+        var target = $(event.target);
+        if (!body.hasClass('mobile-menu-open') || target.closest('.navbar-static-side, .navbar-minimalize').length) {
+            return;
+        }
+
+        body.removeClass('mobile-menu-open');
+        $('.navbar-minimalize').attr('aria-expanded', 'false');
+    });
+
+    $(document).on('keydown', function (event) {
+        if (event.key === 'Escape' && $('body').hasClass('mobile-menu-open')) {
+            $('body').removeClass('mobile-menu-open');
+            $('.navbar-minimalize').attr('aria-expanded', 'false');
+        }
+    });
+
+    $('#side-menu').on('click', 'a[href]', function () {
+        if (this.getAttribute('href') !== '#' && $('body').hasClass('mobile-menu-open')) {
+            $('body').removeClass('mobile-menu-open');
+            $('.navbar-minimalize').attr('aria-expanded', 'false');
+        }
     });
 
     // Full height of sidebar
@@ -2522,9 +2558,13 @@ $(document).ready(function () {
 // Minimalize menu when screen is less than 768px
 $(window).bind("resize", function () {
     if ($(this).width() < 769) {
-        $('body').addClass('body-small')
-    } else {
-        $('body').removeClass('body-small')
+        if (!$('body').hasClass('body-small')) {
+            $('body').addClass('body-small').removeClass('mini-navbar mobile-menu-open');
+            $('.navbar-minimalize').attr('aria-expanded', 'false');
+        }
+    } else if ($('body').hasClass('body-small')) {
+        $('body').removeClass('body-small mobile-menu-open');
+        $('.navbar-minimalize').attr('aria-expanded', $('body').hasClass('mini-navbar') ? 'false' : 'true');
     }
 });
 

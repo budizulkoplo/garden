@@ -26,49 +26,41 @@
             </div>
         </div>
 
-        <div class="row">
-            <div class="col-lg-12">
-                <div class="ibox">
-                    <div class="ibox-content preorder-banner">
-                        <div>
-                            <span class="preorder-kicker">Pesanan unit toko</span>
-                            <h2>Kalender Pre-order</h2>
-                            <p>Atur pesanan, cadangkan stok, dan pantau jadwal pengambilan customer.</p>
-                            @if ($products->isEmpty())
-                                <small>Untuk pre-order produk, tambahkan produk dahulu. Order custom bisa dibuat dari <a href="{{ route('pos.index') }}">menu Penjualan</a>.</small>
-                            @endif
-                        </div>
-                        <button class="btn btn-white btn-lg" type="button" id="newPreOrder" @disabled($products->isEmpty())>
-                            <i class="fa fa-plus"></i> Buat Pre-order
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col-lg-8">
+        <div class="row preorder-main-row">
+            <div class="col-lg-8 preorder-calendar-column">
                 <div class="ibox">
                     <div class="ibox-title preorder-calendar-title">
                         <h5>Jadwal {{ $monthName }}</h5>
-                        <form method="GET" class="form-inline">
-                            <div class="form-group">
-                                <select name="month" class="form-control" aria-label="Pilih bulan" onchange="this.form.submit()">
-                                    @foreach ([1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'] as $number => $label)
-                                        <option value="{{ $number }}" @selected($selectedMonth === $number)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <select name="year" class="form-control" aria-label="Pilih tahun" onchange="this.form.submit()">
-                                    @for ($year = now()->year - 2; $year <= now()->year + 2; $year++)
-                                        <option value="{{ $year }}" @selected($selectedYear === $year)>{{ $year }}</option>
-                                    @endfor
-                                </select>
-                            </div>
-                        </form>
+                        <div class="preorder-calendar-controls">
+                            <form method="GET" class="form-inline preorder-month-form">
+                                <div class="form-group">
+                                    <select name="month" class="form-control" aria-label="Pilih bulan" onchange="this.form.submit()">
+                                        @foreach ([1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'] as $number => $label)
+                                            <option value="{{ $number }}" @selected($selectedMonth === $number)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <select name="year" class="form-control" aria-label="Pilih tahun" onchange="this.form.submit()">
+                                        @for ($year = now()->year - 2; $year <= now()->year + 2; $year++)
+                                            <option value="{{ $year }}" @selected($selectedYear === $year)>{{ $year }}</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                            </form>
+                            <a class="btn btn-primary preorder-create-button" href="{{ route('preorders.create') }}">
+                                <i class="fa fa-plus"></i> Buat Pre-order
+                            </a>
+                        </div>
                     </div>
                     <div class="ibox-content">
+                        <div class="preorder-day-panel" id="preorderDayPanel" hidden>
+                            <div class="preorder-day-panel-head">
+                                <div><span class="preorder-kicker">Jadwal terpilih</span><strong id="preorderDayPanelTitle">Daftar order</strong></div>
+                                <button type="button" class="btn btn-xs btn-default" id="preorderDayPanelClose">Tutup</button>
+                            </div>
+                            <div id="preorderDayPanelList"></div>
+                        </div>
                         <div class="preorder-legend">
                             <span><i class="preorder-dot preorder-dot-reserved"></i> Menunggu konfirmasi</span>
                             <span><i class="preorder-dot preorder-dot-confirmed"></i> Dikonfirmasi</span>
@@ -80,7 +72,7 @@
                 </div>
             </div>
 
-            <div class="col-lg-4">
+            <div class="col-lg-4 preorder-upcoming-column">
                 <div class="ibox">
                     <div class="ibox-title">
                         <h5><i class="fa fa-bell"></i> Pengambilan mendekat</h5>
@@ -98,7 +90,7 @@
                         @endif
 
                         @forelse ($pickupOrders as $order)
-                            <article class="preorder-alert-card {{ $order->pickup_at->isPast() ? 'is-overdue' : ($order->pickup_at->isToday() ? 'is-today' : '') }}">
+                            <article class="preorder-alert-card {{ $order->pickup_at->isPast() ? 'is-overdue' : ($order->pickup_at->isToday() ? 'is-today' : '') }}" data-order-edit="{{ route('preorders.edit', $order) }}" role="link" tabindex="0">
                                 <div class="preorder-alert-head">
                                     <div class="preorder-alert-customer">
                                         <strong><i class="fa fa-user-circle"></i> {{ $order->customer_name }}</strong>
@@ -116,9 +108,13 @@
                                 </div>
                                 <ul class="preorder-items-list">
                                     @if ($order->order_type === 'custom')
-                                        <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>Pesanan custom</b> {{ $order->title }}</span></li>
-                                        <li class="preorder-item-line"><i class="fa fa-align-left"></i><span>{{ $order->description }}</span></li>
-                                        <li class="preorder-item-line"><i class="fa fa-list-alt"></i><span><b>Spesifikasi</b> {{ $order->specifications }}</span></li>
+                                        @forelse ($order->customItems as $customItem)
+                                            <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>{{ $customItem->name }}</b> · {{ $customItem->description }}<br><small>Spesifikasi: {{ $customItem->specifications }}</small></span><b class="preorder-item-quantity">x {{ rtrim(rtrim(number_format((float) $customItem->quantity, 3, ',', '.'), '0'), ',') }}</b></li>
+                                        @empty
+                                            <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>Pesanan custom</b> {{ $order->title }}</span></li>
+                                            <li class="preorder-item-line"><i class="fa fa-align-left"></i><span>{{ $order->description }}</span></li>
+                                            <li class="preorder-item-line"><i class="fa fa-list-alt"></i><span><b>Spesifikasi</b> {{ $order->specifications }}</span></li>
+                                        @endforelse
                                     @endif
                                     @foreach ($order->items as $item)
                                         <li class="preorder-item-line"><i class="fa fa-cube"></i><span>{{ $item->product_name }}</span><b class="preorder-item-quantity">x {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</b></li>
@@ -161,9 +157,14 @@
                                     </td>
                                     <td>
                                         @if ($order->order_type === 'custom')
-                                            <strong>Custom: {{ $order->title }}</strong>
-                                            <div>{{ $order->description }}</div>
-                                            <small class="text-muted">Spesifikasi: {{ $order->specifications }}</small>
+                                            @forelse ($order->customItems as $customItem)
+                                                <div><strong>Custom: {{ $customItem->name }}</strong> x {{ rtrim(rtrim(number_format((float) $customItem->quantity, 3, ',', '.'), '0'), ',') }}</div>
+                                                <small class="text-muted">{{ $customItem->description }} · Spesifikasi: {{ $customItem->specifications }}</small>
+                                            @empty
+                                                <strong>Custom: {{ $order->title }}</strong>
+                                                <div>{{ $order->description }}</div>
+                                                <small class="text-muted">Spesifikasi: {{ $order->specifications }}</small>
+                                            @endforelse
                                         @endif
                                         @foreach ($order->items as $item)
                                             <div>{{ $item->product_name }} x {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</div>
@@ -349,15 +350,13 @@
 @section('scripts')
     @parent
     <style>
-        .preorder-banner { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px 28px; color:#fff; background:linear-gradient(135deg,#064e3b,#059669); border-radius:12px; }
-        .preorder-banner h2 { margin:6px 0; color:#fff; }
-        .preorder-banner p,.preorder-kicker { color:rgba(255,255,255,.82); }
-        .preorder-banner a { color:#fff; text-decoration:underline; }
-        .preorder-banner .btn-white,.preorder-banner .btn-white:hover,.preorder-banner .btn-white:focus { color:#047857; background:#fff; border-color:#fff; }
         .preorder-kicker { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
         .preorder-calendar-title { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-        .preorder-calendar-title form { display:flex; gap:8px; }
+        .preorder-calendar-controls { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+        .preorder-month-form { display:flex; align-items:center; gap:8px; margin:0; }
+        .preorder-month-form .form-group { margin:0; }
         .preorder-calendar-title select { min-width:120px; }
+        .preorder-create-button { min-height:40px; padding:8px 14px; white-space:nowrap; }
         .preorder-legend { display:flex; flex-wrap:wrap; gap:12px 18px; margin-bottom:16px; font-size:12px; }
         .preorder-dot { display:inline-block; width:9px; height:9px; margin-right:5px; border-radius:50%; }
         .preorder-dot-reserved { background:#0ea5a4; }
@@ -366,19 +365,23 @@
         .preorder-dot-overdue { background:#dc2626; }
         .preorder-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; }
         .preorder-weekday { padding:9px 4px; color:#52645c; background:#f1f7f4; border-radius:7px; text-align:center; font-size:12px; font-weight:700; }
-        .preorder-day { min-height:128px; padding:8px; overflow:hidden; color:#263a33; background:#fff; border:1px solid #e3ece7; border-radius:8px; text-align:left; }
+        .preorder-day { display:flex; width:100%; min-height:128px; flex-direction:column; align-items:stretch; justify-content:flex-start; padding:8px; overflow:hidden; color:#263a33; background:#fff; border:1px solid #e3ece7; border-radius:8px; text-align:left; }
         .preorder-day:hover:not(:disabled),.preorder-day:focus { border-color:#059669; box-shadow:0 0 0 2px rgba(5,150,105,.12); outline:0; }
         .preorder-day:disabled { cursor:default; opacity:.72; }
         .preorder-day.is-outside { background:#f8faf9; color:#91a29a; }
         .preorder-day.is-today { border:2px solid #059669; }
-        .preorder-day-top { display:flex; align-items:center; justify-content:space-between; font-weight:700; }
+        .preorder-day-top { display:grid; width:100%; flex:0 0 auto; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"date count" "add add"; align-items:start; gap:4px; font-weight:700; }
+        .preorder-day-number { grid-area:date; align-self:start; justify-self:start; }
         .preorder-day-count { display:inline-flex; min-width:20px; height:20px; align-items:center; justify-content:center; padding:0 5px; color:#fff; background:#047857; border-radius:12px; font-size:11px; }
+        .preorder-day-top .preorder-day-count { grid-area:count; align-self:start; justify-self:end; }
         .preorder-day-events { display:grid; gap:5px; margin-top:8px; }
-        .preorder-day-event { display:block; padding:4px 5px; overflow:hidden; color:#065f46; background:#ecfdf5; border-left:3px solid #059669; border-radius:4px; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
-        .preorder-day-event.is-ready { color:#166534; background:#f0fdf4; border-left-color:#16a34a; }
-        .preorder-day-event.is-overdue { color:#991b1b; background:#fef2f2; border-left-color:#dc2626; }
-        .preorder-day-event.is-completed { color:#475569; background:#f1f5f9; border-left-color:#94a3b8; }
-        .preorder-day-event.is-cancelled { color:#6b7280; background:#f3f4f6; border-left-color:#9ca3af; text-decoration:line-through; }
+        .preorder-day-event { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:5px; padding:4px 5px; overflow:hidden; color:#854d0e; background:#fef3c7; border-left:3px solid #f59e0b; border-radius:4px; font-size:10px; }
+        .preorder-event-time { color:#315b4a; font-weight:700; white-space:nowrap; }
+        .preorder-event-customer { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .preorder-day-event.is-ready { color:#166534; background:#fef3c7; border-left-color:#16a34a; }
+        .preorder-day-event.is-overdue { color:#991b1b; background:#fef3c7; border-left-color:#dc2626; }
+        .preorder-day-event.is-completed { color:#475569; background:#fef3c7; border-left-color:#94a3b8; }
+        .preorder-day-event.is-cancelled { color:#6b7280; background:#fef3c7; border-left-color:#9ca3af; text-decoration:line-through; }
         .preorder-alert-card { padding:13px 0; border-bottom:1px solid #e8f0ec; }
         .preorder-alert-card:last-child { border-bottom:0; }
         .preorder-alert-card.is-overdue { border-left:3px solid #dc2626; padding-left:10px; }
@@ -406,6 +409,33 @@
         .preorder-pay-form input { width:120px; }
         .preorder-empty { padding:28px 10px; color:#71827a; text-align:center; }
         .preorder-empty i { display:block; margin-bottom:8px; color:#059669; font-size:26px; }
+        .preorder-main-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(320px,1fr); align-items:stretch; }
+        .preorder-main-row > [class*="col-"] { width:auto; float:none; min-width:0; }
+        .preorder-main-row > .col-lg-8 > .ibox,
+        .preorder-main-row > .col-lg-4 > .ibox { height:100%; margin-bottom:0; }
+        .preorder-main-row > .col-lg-4 > .ibox { display:flex; min-height:0; flex-direction:column; }
+        .preorder-main-row > .col-lg-4 > .ibox > .ibox-content { min-height:0; flex:1 1 auto; overflow-y:auto; scrollbar-width:thin; }
+        .preorder-main-row > .col-lg-4 > .ibox > .ibox-content > .alert:first-child { flex:0 0 auto; }
+        .preorder-day-panel { padding:11px; margin-bottom:12px; border:1px solid #dce9e3; border-radius:9px; background:#f8fcfa; }
+        .preorder-day-panel .preorder-kicker { color:#07845f; }
+        .preorder-day-panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+        .preorder-day-panel-head strong { display:block; margin-top:3px; color:#1f493b; font-size:14px; }
+        .preorder-day-order { display:block; padding:9px; margin-top:7px; border:1px solid #e2eee8; border-left:3px solid #059669; border-radius:7px; background:#fff; color:#30483e; text-decoration:none; }
+        .preorder-day-order:hover { border-color:#059669; background:#effaf5; text-decoration:none; }
+        .preorder-day-order strong,.preorder-day-order small { display:block; }
+        .preorder-day-order small { margin-top:3px; color:#71827a; }
+        .preorder-day-order .label { float:right; margin-top:-2px; }
+        .preorder-day-empty { padding:12px 4px; color:#71827a; font-size:12px; }
+        .preorder-alert-card[data-order-edit] { cursor:pointer; }
+        .preorder-day-add { display:inline-flex; width:100%; min-height:32px; grid-area:add; align-items:center; justify-content:center; gap:6px; padding:0 10px; border:1px solid #07845f; border-radius:8px; background:#07845f; color:#fff; font-size:11px; font-weight:700; line-height:1; white-space:nowrap; cursor:pointer; box-sizing:border-box; }
+        .preorder-day-add:hover,.preorder-day-add:focus { background:#066c4e; border-color:#066c4e; color:#fff; outline:0; }
+        .preorder-day-add .fa { font-size:13px; }
+        .preorder-main-row { display:grid !important; grid-template-columns:minmax(0,2fr) minmax(320px,1fr); align-items:stretch; }
+        .preorder-main-row > .preorder-calendar-column,
+        .preorder-main-row > .preorder-upcoming-column { display:flex; min-width:0; min-height:0; float:none; width:auto; }
+        .preorder-main-row > .preorder-calendar-column > .ibox,
+        .preorder-main-row > .preorder-upcoming-column > .ibox { display:flex; width:100%; min-height:0; flex:1 1 auto; flex-direction:column; margin-bottom:0; }
+        .preorder-main-row > .preorder-upcoming-column > .ibox > .ibox-content { min-height:0; flex:1 1 auto; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; }
         .preorder-modal-overlay { position:fixed; inset:0; z-index:2200; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(2,44,34,.58); }
         .preorder-modal-overlay.is-open { display:flex; }
         .preorder-modal { width:min(780px,100%); max-height:calc(100vh - 40px); overflow:hidden; background:#fff; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.22); }
@@ -450,8 +480,105 @@
         .preorder-selected-heading { display:flex; justify-content:space-between; gap:8px; margin:8px 0; }
         .preorder-total { padding:14px 0; margin:4px 0 16px; border-top:1px solid #e8f0ec; font-size:15px; }
         .preorder-total strong { color:#047857; font-size:20px; }
-        @media (max-width:991px) { .preorder-day { min-height:105px; padding:6px; } .preorder-day-event { font-size:9px; } }
-        @media (max-width:600px) { .preorder-banner,.preorder-calendar-title { align-items:flex-start; flex-direction:column; } .preorder-calendar { gap:3px; } .preorder-weekday { font-size:10px; } .preorder-day { min-height:78px; padding:4px; } .preorder-day-events { gap:2px; margin-top:4px; } .preorder-day-event { padding:2px; font-size:8px; } .preorder-day-count { min-width:17px; height:17px; font-size:9px; } .preorder-item-row { grid-template-columns:minmax(0,1fr) 82px 34px; gap:6px; padding:7px; } .preorder-product-picker { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; max-height:230px; } .preorder-product-card { padding:7px; } .preorder-product-card img,.preorder-product-placeholder { height:68px; } }
+        /* Keep the calendar on the left and the upcoming-orders panel on the right. */
+        @media (min-width:992px) {
+            .preorder-main-row {
+                display:grid !important;
+                grid-template-columns:minmax(0, 2fr) minmax(320px, 1fr) !important;
+                grid-template-rows:minmax(0, 1fr) !important;
+                grid-auto-flow:row !important;
+                align-items:stretch !important;
+                direction:ltr !important;
+                width:100% !important;
+                margin-left:0 !important;
+                margin-right:0 !important;
+            }
+            .preorder-main-row > .preorder-calendar-column,
+            .preorder-main-row > .preorder-upcoming-column {
+                position:static !important;
+                display:flex !important;
+                width:auto !important;
+                max-width:none !important;
+                min-width:0 !important;
+                margin:0 !important;
+                float:none !important;
+                box-sizing:border-box !important;
+            }
+            .preorder-main-row > .preorder-calendar-column {
+                grid-column:1 !important;
+                grid-row:1 !important;
+                order:1 !important;
+            }
+            .preorder-main-row > .preorder-upcoming-column {
+                grid-column:2 !important;
+                grid-row:1 !important;
+                order:2 !important;
+            }
+            .preorder-main-row > .preorder-calendar-column > .ibox,
+            .preorder-main-row > .preorder-upcoming-column > .ibox {
+                width:100% !important;
+                height:100% !important;
+                min-height:0 !important;
+                margin-bottom:0 !important;
+            }
+            .preorder-main-row > .preorder-upcoming-column > .ibox {
+                display:flex !important;
+                flex-direction:column !important;
+            }
+            .preorder-main-row > .preorder-upcoming-column > .ibox > .ibox-content {
+                flex:1 1 auto !important;
+                min-height:0 !important;
+                overflow-y:auto !important;
+                overflow-x:hidden !important;
+                scrollbar-width:thin;
+            }
+            /* The calendar determines the row height; the order list must not enlarge it. */
+            .preorder-main-row {
+                grid-template-rows:auto !important;
+                align-items:start !important;
+            }
+            .preorder-main-row > .preorder-calendar-column,
+            .preorder-main-row > .preorder-calendar-column > .ibox {
+                height:auto !important;
+                align-self:start !important;
+            }
+            .preorder-main-row > .preorder-upcoming-column {
+                height:var(--preorder-calendar-height, 0px) !important;
+                max-height:var(--preorder-calendar-height, 0px) !important;
+                align-self:start !important;
+            }
+            .preorder-main-row > .preorder-upcoming-column > .ibox {
+                height:100% !important;
+                max-height:100% !important;
+            }
+        }
+        @media (max-width:991px) { .preorder-main-row { display:block !important; } .preorder-main-row > .preorder-upcoming-column { margin-top:14px; } .preorder-day { min-height:105px; padding:6px; } .preorder-day-event { font-size:9px; } }
+        @media (max-width:600px) { .preorder-calendar-title { align-items:flex-start; flex-direction:column; } .preorder-calendar-controls { width:100%; align-items:stretch; flex-direction:column; } .preorder-month-form { display:grid; grid-template-columns:1fr 1fr; } .preorder-calendar-title select { width:100%; min-width:0; } .preorder-create-button { width:100%; min-height:48px; } .preorder-calendar { gap:4px; } .preorder-weekday { font-size:10px; } .preorder-day { min-height:78px; padding:4px; } .preorder-day-top { gap:3px; } .preorder-day-events { gap:2px; margin-top:4px; } .preorder-day-event { grid-template-columns:1fr; gap:1px; padding:2px; font-size:8px; } .preorder-event-time,.preorder-event-customer { max-width:100%; } .preorder-day-add { width:26px; height:26px; min-height:26px; flex-basis:26px; padding:0; border-radius:50%; font-size:19px; } .preorder-day-add span { display:none; } .preorder-day-count { min-width:17px; height:17px; font-size:9px; } .preorder-item-row { grid-template-columns:minmax(0,1fr) 82px 34px; gap:6px; padding:7px; } .preorder-product-picker { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; max-height:230px; } .preorder-product-card { padding:7px; } .preorder-product-card img,.preorder-product-placeholder { height:68px; } }
+
+        .preorder-page { max-width:1800px; margin:0 -5px; padding:16px 10px 30px; }
+        .preorder-page > .row { margin-right:0; margin-left:0; }
+        .preorder-page > .row + .row { margin-top:16px; }
+        .preorder-page > .row > .col-lg-12 { width:100%; padding:0; }
+        .preorder-page .ibox { margin-bottom:0; }
+        .preorder-main-row { display:grid !important; grid-template-columns:minmax(0,2fr) minmax(320px,1fr) !important; gap:16px; width:100%; margin:0 !important; align-items:stretch !important; }
+        .preorder-main-row > .preorder-calendar-column,
+        .preorder-main-row > .preorder-upcoming-column { display:flex !important; min-width:0; width:auto !important; max-width:none !important; margin:0 !important; padding:0; float:none; box-sizing:border-box; }
+        .preorder-main-row > .preorder-calendar-column > .ibox,
+        .preorder-main-row > .preorder-upcoming-column > .ibox { width:100%; margin:0; }
+        .preorder-main-row > .preorder-upcoming-column > .ibox > .ibox-content { overflow-x:hidden; }
+        #preorderOrders { margin:16px 0 0 !important; }
+        #preorderOrders > .col-lg-12 { width:100%; padding:0; float:none; }
+        #preorderOrders .table-responsive { margin:0; }
+        .preorder-day-add { box-sizing:border-box; }
+
+        @media (max-width:991px) {
+            .preorder-main-row { display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:16px; }
+            .preorder-main-row > .preorder-calendar-column,
+            .preorder-main-row > .preorder-upcoming-column { grid-column:1 !important; grid-row:auto !important; height:auto !important; max-height:none !important; }
+            .preorder-main-row > .preorder-calendar-column > .ibox,
+            .preorder-main-row > .preorder-upcoming-column > .ibox { height:auto !important; max-height:none !important; }
+            .preorder-main-row > .preorder-upcoming-column > .ibox > .ibox-content { overflow:visible !important; }
+        }
     </style>
     <script>
         (function () {
@@ -469,6 +596,8 @@
             ])->values()) }};
             const month = {{ $selectedMonth }};
             const year = {{ $selectedYear }};
+            const editBaseUrl = @json(url('/pre-order'));
+            const createOrderUrl = @json(route('preorders.create'));
             const customers = {{ \Illuminate\Support\Js::from($customers->map(fn ($customer) => [
                 'id' => $customer->id,
                 'name' => $customer->name,
@@ -478,6 +607,9 @@
             const calendar = document.getElementById('preorderCalendar');
             const modal = document.getElementById('preorderModal');
             const form = document.getElementById('preorderForm');
+            const dayPanel = document.getElementById('preorderDayPanel');
+            const dayPanelTitle = document.getElementById('preorderDayPanelTitle');
+            const dayPanelList = document.getElementById('preorderDayPanelList');
             const preorderTypeInput = document.getElementById('preorderType');
             const preorderCustomerMode = document.getElementById('preorderCustomerMode');
             const preorderCustomerId = document.getElementById('preorderCustomerId');
@@ -537,6 +669,7 @@
                     const top = document.createElement('div');
                     top.className = 'preorder-day-top';
                     const number = document.createElement('span');
+                    number.className = 'preorder-day-number';
                     number.textContent = String(dayNumber);
                     top.appendChild(number);
                     if (orders.length) {
@@ -545,10 +678,21 @@
                         count.textContent = String(orders.length);
                         top.appendChild(count);
                     }
+                    if (date >= todayString) {
+                        const addOrder = document.createElement('span');
+                        addOrder.className = 'preorder-day-add';
+                        addOrder.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i><span>Buat Order</span>';
+                        addOrder.title = 'Tambah order pada tanggal ini';
+                        addOrder.setAttribute('aria-label', 'Tambah order pada tanggal ini');
+                        addOrder.addEventListener('click', (event) => {
+                            event.stopPropagation();
+                            window.location.href = `${createOrderUrl}?pickup_date=${encodeURIComponent(date)}`;
+                        });
+                        top.appendChild(addOrder);
+                    }
                     day.appendChild(top);
 
                     if (date === todayString) day.classList.add('is-today');
-                    if (date < todayString) day.disabled = true;
                     const eventList = document.createElement('div');
                     eventList.className = 'preorder-day-events';
                     orders.slice(0, 3).forEach((order) => {
@@ -558,8 +702,18 @@
                         if (date < todayString && !['completed', 'cancelled'].includes(order.status)) event.classList.add('is-overdue');
                         if (order.status === 'completed') event.classList.add('is-completed');
                         if (order.status === 'cancelled') event.classList.add('is-cancelled');
-                        event.textContent = `${order.pickup_time} ${order.order_type === 'custom' ? order.title : order.customer_name}`;
+                        const eventTime = document.createElement('span');
+                        eventTime.className = 'preorder-event-time';
+                        eventTime.textContent = order.pickup_time;
+                        const eventCustomer = document.createElement('span');
+                        eventCustomer.className = 'preorder-event-customer';
+                        eventCustomer.textContent = order.order_type === 'custom' ? order.title : order.customer_name;
+                        event.append(eventTime, eventCustomer);
                         event.title = `${order.order_number} · ${order.customer_name} · ${statusLabels[order.status] || order.status}`;
+                        event.addEventListener('click', (clickEvent) => {
+                            clickEvent.stopPropagation();
+                            window.location.href = `${editBaseUrl}/${order.id}/edit`;
+                        });
                         eventList.appendChild(event);
                     });
                     if (orders.length > 3) {
@@ -568,9 +722,24 @@
                         eventList.appendChild(more);
                     }
                     day.appendChild(eventList);
-                    day.addEventListener('click', () => openModal(date));
+                    day.addEventListener('click', () => renderDayOrders(date));
                     calendar.appendChild(day);
                 }
+            }
+
+            function renderDayOrders(date) {
+                const orders = calendarData[date] || [];
+                const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                dayPanelTitle.textContent = `Order ${dateLabel}`;
+                dayPanelList.innerHTML = orders.map((order) => `
+                    <a class="preorder-day-order" href="${editBaseUrl}/${order.id}/edit">
+                        <span class="label label-${order.status === 'ready' ? 'success' : (order.status === 'confirmed' ? 'primary' : 'info')}">${escapeHtml(statusLabels[order.status] || order.status)}</span>
+                        <strong>${escapeHtml(order.pickup_time)} · ${escapeHtml(order.order_type === 'custom' ? order.title : order.customer_name)}</strong>
+                        <small>${escapeHtml(order.order_number)} · ${formatMoney(order.total)} · klik untuk edit</small>
+                    </a>
+                `).join('') || '<div class="preorder-day-empty">Tidak ada order pada tanggal ini.</div>';
+                dayPanel.hidden = false;
+                dayPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
 
             function recalculateTotal() {
@@ -771,15 +940,6 @@
                 modal.setAttribute('aria-hidden', 'true');
             }
 
-            document.getElementById('newPreOrder').addEventListener('click', () => {
-                const now = new Date();
-                const today = [
-                    now.getFullYear(),
-                    String(now.getMonth() + 1).padStart(2, '0'),
-                    String(now.getDate()).padStart(2, '0')
-                ].join('-');
-                openModal(today);
-            });
             document.querySelectorAll('[data-preorder-type]').forEach((button) => {
                 button.addEventListener('click', () => setPreorderType(button.dataset.preorderType));
             });
@@ -841,6 +1001,20 @@
                     ? `Dipilih: ${customer.name}${customer.phone ? ' · ' + customer.phone : ''}`
                     : 'Pilih customer dari daftar.';
             });
+            document.getElementById('preorderDayPanelClose').addEventListener('click', () => {
+                dayPanel.hidden = true;
+            });
+            document.querySelectorAll('[data-order-edit]').forEach((card) => {
+                card.addEventListener('click', () => {
+                    window.location.href = card.dataset.orderEdit;
+                });
+                card.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        window.location.href = card.dataset.orderEdit;
+                    }
+                });
+            });
             form.addEventListener('submit', (event) => {
                 if (preorderCustomerMode.value === 'existing' && !preorderCustomerId.value) {
                     event.preventDefault();
@@ -851,6 +1025,23 @@
             renderProductCategories();
             renderProductPicker();
             createCalendar();
+
+            const preorderMainRow = document.querySelector('.preorder-main-row');
+            const preorderCalendarBox = document.querySelector('.preorder-calendar-column > .ibox');
+            function syncPreorderUpcomingHeight() {
+                if (!preorderMainRow || !preorderCalendarBox) return;
+                if (window.innerWidth < 992) {
+                    preorderMainRow.style.removeProperty('--preorder-calendar-height');
+                    return;
+                }
+                const calendarHeight = Math.ceil(preorderCalendarBox.getBoundingClientRect().height);
+                preorderMainRow.style.setProperty('--preorder-calendar-height', `${calendarHeight}px`);
+            }
+            syncPreorderUpcomingHeight();
+            window.addEventListener('resize', syncPreorderUpcomingHeight);
+            if (window.ResizeObserver) {
+                new ResizeObserver(syncPreorderUpcomingHeight).observe(preorderCalendarBox);
+            }
         }());
     </script>
 @endsection
