@@ -32,6 +32,7 @@
                                 <span class="label label-{{ $unit->is_active ? 'success' : 'default' }}">{{ $unit->is_active ? 'Aktif' : 'Nonaktif' }}</span>
                             </div>
                             @if ($unit->phone)<p class="unit-contact"><i class="fa fa-phone"></i> {{ $unit->phone }}</p>@endif
+                            @if ($unit->whatsapp_notification_phone)<p class="unit-contact"><i class="fa fa-whatsapp"></i> Notifikasi WA: {{ $unit->whatsapp_notification_phone }}</p>@endif
                             @if ($unit->address)<p class="unit-address">{{ $unit->address }}</p>@endif
                             <div class="unit-card-actions">
                                 @if ($unit->is_active)
@@ -56,6 +57,7 @@
                                             <div class="col-sm-6 form-group"><label for="unitPhone{{ $unit->id }}">Telepon</label><input id="unitPhone{{ $unit->id }}" name="phone" class="form-control" value="{{ $unit->phone }}" maxlength="50"></div>
                                             <div class="col-sm-6 form-group"><label for="unitEmail{{ $unit->id }}">Email</label><input id="unitEmail{{ $unit->id }}" name="email" type="email" class="form-control" value="{{ $unit->email }}" maxlength="255"></div>
                                         </div>
+                                        <div class="form-group"><label for="unitWhatsapp{{ $unit->id }}">Nomor WhatsApp tujuan notifikasi</label><input id="unitWhatsapp{{ $unit->id }}" name="whatsapp_notification_phone" type="tel" class="form-control" value="{{ $unit->whatsapp_notification_phone }}" maxlength="50" placeholder="6281234567890"><small class="text-muted">Gunakan kode negara, tanpa tanda + lebih disarankan.</small></div>
                                         <div class="form-group"><label for="unitAddress{{ $unit->id }}">Alamat</label><textarea id="unitAddress{{ $unit->id }}" name="address" class="form-control" rows="2">{{ $unit->address }}</textarea></div>
                                         <div class="form-group"><label for="unitStatus{{ $unit->id }}">Status</label><select id="unitStatus{{ $unit->id }}" name="is_active" class="form-control"><option value="1" @selected($unit->is_active)>Aktif</option><option value="0" @selected(! $unit->is_active)>Nonaktif</option></select></div>
                                         <div class="form-group">
@@ -87,6 +89,7 @@
                             <div class="col-sm-6 form-group"><label for="newUnitPhone">Telepon</label><input id="newUnitPhone" name="phone" class="form-control" maxlength="50"></div>
                             <div class="col-sm-6 form-group"><label for="newUnitEmail">Email</label><input id="newUnitEmail" name="email" type="email" class="form-control" maxlength="255"></div>
                         </div>
+                        <div class="form-group"><label for="newUnitWhatsapp">Nomor WhatsApp tujuan notifikasi</label><input id="newUnitWhatsapp" name="whatsapp_notification_phone" type="tel" class="form-control" maxlength="50" placeholder="6281234567890"><small class="text-muted">Gunakan kode negara, tanpa tanda + lebih disarankan.</small></div>
                         <div class="form-group"><label for="newUnitAddress">Alamat</label><textarea id="newUnitAddress" name="address" class="form-control" rows="2"></textarea></div>
                     </div>
                     <div class="simple-modal-footer"><button type="button" class="btn btn-default" data-close-modal="createUnitPanel">Batal</button><button class="btn btn-primary" type="submit">Tambah unit</button></div>

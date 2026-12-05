@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'kirisan' => [
+        'base_url' => env('KIRISAN_BASE_URL', 'https://api.kirisan.com'),
+        'api_token' => env('KIRISAN_API_TOKEN'),
+        'whatsapp_token' => env('KIRISAN_WHATSAPP_TOKEN'),
+    ],
+
 ];

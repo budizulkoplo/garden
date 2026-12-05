@@ -30,6 +30,7 @@ class CompanyUnitController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:company_units,name'],
             'phone' => ['nullable', 'string', 'max:50'],
+            'whatsapp_notification_phone' => ['nullable', 'string', 'max:50', 'regex:/^\+?[0-9\s().-]+$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['nullable', 'string'],
         ]);
@@ -52,6 +53,7 @@ class CompanyUnitController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('company_units', 'name')->ignore($companyUnit->id)],
             'phone' => ['nullable', 'string', 'max:50'],
+            'whatsapp_notification_phone' => ['nullable', 'string', 'max:50', 'regex:/^\+?[0-9\s().-]+$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['nullable', 'string'],
             'is_active' => ['required', 'boolean'],

@@ -30,6 +30,9 @@
         .thanks { margin:10px 0 0; text-align:center; }
         .no-print { width:min(760px,100%); margin:14px auto; text-align:center; }
         .no-print .btn { margin:3px; }
+        .notification-alert { margin:0 0 10px; padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.45; text-align:left; }
+        .notification-alert-error { border:1px solid #f0c7ca; background:#fff1f2; color:#963941; }
+        .notification-alert-success { border:1px solid #bfe7ce; background:#edf9f1; color:#286341; }
         @page { size:58mm auto; margin:0; }
         @media print {
             html,body { width:58mm; margin:0; padding:0; background:#fff; }
@@ -91,6 +94,12 @@
         <p class="thanks">Terima kasih telah berbelanja.</p>
     </main>
     <div class="no-print">
+        @if (session('error'))
+            <div class="notification-alert notification-alert-error" role="alert">{{ session('error') }}</div>
+        @endif
+        @if (session('success'))
+            <div class="notification-alert notification-alert-success" role="status">{{ session('success') }}</div>
+        @endif
         <button class="btn btn-primary" onclick="window.print()">Cetak nota 58 mm</button>
         <a class="btn btn-success" href="{{ route('pos.receipt.pdf', $sale) }}">Download PDF 58 mm</a>
         <button class="btn btn-default" id="shareReceiptPdf" type="button" data-pdf-url="{{ route('pos.receipt.pdf', $sale) }}" data-file-name="nota-{{ $sale->invoice_number }}.pdf" data-invoice="{{ $sale->invoice_number }}">Bagikan PDF via WhatsApp</button>

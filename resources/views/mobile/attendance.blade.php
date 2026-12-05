@@ -5,7 +5,7 @@
 @section('content')
     <header class="mobile-page-heading">
         <h1>Presensi</h1>
-        <p>Presensi menggunakan lokasi GPS dan foto selfie.</p>
+        <p>Catat kehadiran dengan foto kamera langsung dan lokasi GPS.</p>
     </header>
 
     @include('mobile._attendance-actions', ['todayAttendance' => $todayAttendance])

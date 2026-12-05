@@ -459,6 +459,9 @@
         .pos-submit-summary small { color:#91a099; font-size:10px; }
         #posForm > .pos-order-column > .pos-submit-panel #submitSale { min-height:48px; margin:0; border:0; border-radius:10px; background:#079f72; box-shadow:0 7px 15px rgba(7,159,114,.18); font-size:14px; font-weight:800; }
         #posForm > .pos-order-column > .pos-submit-panel #submitSale:hover { background:#078b65; }
+        #posForm #submitSale.is-submitting { cursor:wait; opacity:.82; }
+        #posForm #submitSale .pos-submit-spinner { margin-right:7px; animation:pos-submit-spin .8s linear infinite; }
+        @keyframes pos-submit-spin { to { transform:rotate(360deg); } }
         @media (max-width:767px) {
             #posForm > .pos-order-column { position:static; }
             .pos-cart-list { max-height:280px; }
@@ -1345,11 +1348,23 @@
                 syncPaymentButtons();
                 setMode();
             });
+            let saleSubmitting = false;
             form.addEventListener('submit', function (event) {
+                if (saleSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
                 if (cart.size === 0 || (customerModeInput.value === 'existing' && !customerIdInput.value)) {
                     event.preventDefault();
                     if (cart.size > 0 && window.toastr) window.toastr.error('Pilih customer yang akan ditautkan ke transaksi.');
+                    return;
                 }
+
+                saleSubmitting = true;
+                submitButton.disabled = true;
+                submitButton.classList.add('is-submitting');
+                submitButton.setAttribute('aria-busy', 'true');
+                submitButton.innerHTML = '<i class="fa fa-spinner pos-submit-spinner" aria-hidden="true"></i> Menyimpan transaksi...';
             });
             const pickupSearch=document.getElementById('pickupOrderSearch');
             const pickupForm=document.getElementById('pickupCheckoutForm');

@@ -54,6 +54,20 @@ In order to ensure that the Laravel community is welcoming to all, please review
 
 If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
+## Notifikasi WhatsApp Kirisan
+
+Atur `KIRISAN_BASE_URL`, `KIRISAN_API_TOKEN`, dan `KIRISAN_WHATSAPP_TOKEN` pada environment aplikasi. Admin sistem dapat mengatur nomor WhatsApp tujuan untuk setiap unit dari menu **Unit & Pengguna**; nomor harus memakai kode negara, misalnya `6281234567890`.
+
+Notifikasi dikirim setelah transaksi POS atau pre-order tersimpan, serta saat pre-order diubah atau statusnya berubah. Sistem mengirim ringkasan pre-order yang masih memiliki sisa pembayaran pada H-3 dan H-1 dari tanggal pengambilan (tanggal pengambilan menjadi tanggal jatuh tempo), setiap hari pukul 08.00 WIB.
+
+Aktifkan Laravel Scheduler di server agar tugas harian berjalan:
+
+```text
+php artisan schedule:run
+```
+
+Jalankan perintah tersebut setiap menit melalui Task Scheduler di Windows atau cron di server Linux. Pengiriman memakai endpoint Kirisan `POST /v1/send`; kegagalan dicatat pada log aplikasi.
+
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).

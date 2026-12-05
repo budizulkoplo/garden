@@ -14,6 +14,7 @@ class CompanyUnit extends Model
         'email',
         'address',
         'logo_path',
+        'whatsapp_notification_phone',
         'is_active',
     ];
 

@@ -67,7 +67,9 @@ class EmployeeMobilePortalTest extends TestCase
         $this->get(route('mobile.dashboard'))
             ->assertOk()
             ->assertSee($employee->name)
-            ->assertSee('Presensi hari ini');
+            ->assertSee('Presensi hari ini')
+            ->assertSee('data-attendance-form', false)
+            ->assertSee('data-camera-input', false);
 
         Storage::fake('public');
         $this->post(route('mobile.attendance.check-in'), [

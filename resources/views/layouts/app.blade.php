@@ -7,9 +7,17 @@
     <title>Garden System - @yield('title')</title>
 
     <style>
-        .garden-loading { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: #fff; color: #087f5b; font-weight: 600; }
-        .garden-loading.is-visible { display: flex; }
-        .garden-loading img { display: block; width: 320px; height: 320px; object-fit: contain; }
+        .garden-navigation-loading { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 24px; background: rgba(10, 30, 24, .28); opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s ease; backdrop-filter: blur(3px); }
+        .garden-navigation-loading.is-visible { opacity: 1; visibility: visible; }
+        .garden-navigation-loading__card { width: min(100%, 300px); padding: 22px 24px 20px; border: 1px solid rgba(16, 185, 129, .14); border-radius: 20px; background: #fff; box-shadow: 0 18px 55px rgba(6, 40, 29, .2); text-align: center; transform: translateY(8px) scale(.98); transition: transform .2s ease; }
+        .garden-navigation-loading.is-visible .garden-navigation-loading__card { transform: translateY(0) scale(1); }
+        .garden-navigation-loading img { display: block; width: 150px; height: 120px; margin: 0 auto 4px; object-fit: contain; }
+        .garden-navigation-loading__title { color: #075c43; font-size: 15px; font-weight: 700; }
+        .garden-navigation-loading__message { margin-top: 4px; color: #71847b; font-size: 12px; }
+        .garden-navigation-loading__track { height: 4px; margin-top: 16px; overflow: hidden; border-radius: 99px; background: #e7f3ed; }
+        .garden-navigation-loading__bar { width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #059669, #6ee7b7); animation: garden-loading-progress 1.15s ease-in-out infinite; }
+        @keyframes garden-loading-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(250%); } }
+        @media (prefers-reduced-motion: reduce) { .garden-navigation-loading, .garden-navigation-loading__card { transition: none; } .garden-navigation-loading__bar { animation-duration: 2.5s; } }
     </style>
 
     <link rel="stylesheet" href="{!! asset('css/vendor.css') !!}" />
@@ -23,9 +31,13 @@
 </head>
 <body>
 
-  <div id="gardenLoading" class="garden-loading" role="status" aria-live="polite" aria-hidden="true">
-      <img src="{{ asset('mg-anim.gif') }}" alt="">
-      <span>Memuat data...</span>
+  <div id="gardenNavigationLoading" class="garden-navigation-loading" role="status" aria-live="polite" aria-hidden="true">
+      <div class="garden-navigation-loading__card">
+          <img src="{{ asset('mg-anim.gif') }}" alt="">
+          <div class="garden-navigation-loading__title">Membuka halaman</div>
+          <div class="garden-navigation-loading__message">Mohon tunggu sebentar...</div>
+          <div class="garden-navigation-loading__track" aria-hidden="true"><div class="garden-navigation-loading__bar"></div></div>
+      </div>
   </div>
 
   <!-- Wrapper-->
@@ -60,26 +72,31 @@
 <script src="{{ asset('js/plugins/sweetalert/sweetalert.min.js') }}"></script>
 <script>
     (function () {
-        const loading = document.getElementById('gardenLoading');
-        if (!loading) return;
-        const showLoading = () => {
-            loading.classList.add('is-visible');
-            loading.setAttribute('aria-hidden', 'false');
-        };
-        document.addEventListener('submit', function (event) {
-            const form = event.target;
-            if (form instanceof HTMLFormElement && form.method.toLowerCase() !== 'dialog') showLoading();
-        });
+        const overlay = document.getElementById('gardenNavigationLoading');
+        if (!overlay) return;
+
+        let showTimer;
         document.addEventListener('click', function (event) {
-            const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
-            if (!target || target.target === '_blank' || target.hasAttribute('download') || target.getAttribute('href').startsWith('#')) return;
-            const url = new URL(target.href, window.location.href);
-            if (url.origin === window.location.origin && url.pathname === window.location.pathname && url.search === window.location.search) return;
-            showLoading();
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+            if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+
+            let destination;
+            try { destination = new URL(link.href, window.location.href); } catch (_) { return; }
+            if (destination.origin !== window.location.origin) return;
+            if (destination.pathname === window.location.pathname && destination.search === window.location.search) return;
+
+            window.clearTimeout(showTimer);
+            showTimer = window.setTimeout(function () {
+                overlay.classList.add('is-visible');
+                overlay.setAttribute('aria-hidden', 'false');
+            }, 120);
         });
+
         window.addEventListener('pageshow', function () {
-            loading.classList.remove('is-visible');
-            loading.setAttribute('aria-hidden', 'true');
+            window.clearTimeout(showTimer);
+            overlay.classList.remove('is-visible');
+            overlay.setAttribute('aria-hidden', 'true');
         });
     }());
 
