@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#087f5b">
-    <link rel="manifest" href="{{ asset('mobile/manifest.webmanifest') }}">
-    <link rel="apple-touch-icon" href="{{ asset('mobile/icons/icon-192.png') }}">
+    <link rel="manifest" href="{{ asset('employee-mobile.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('employee-mobile-icons/icon-192.png') }}">
     <title>@yield('title', 'Garden Mobile')</title>
     <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') }}">
     <style>
@@ -297,7 +297,7 @@
             if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function () {
                     navigator.serviceWorker
-                        .register(@json(asset('mobile/sw.js')))
+                        .register(@json(asset('employee-mobile-sw.js')), { scope: '/mobile/' })
                         .catch((error) => console.error('Service worker Garden Mobile gagal didaftarkan.', error));
                 });
             }

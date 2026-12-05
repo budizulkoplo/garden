@@ -20,6 +20,12 @@ class EmployeeMobilePortalTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_guest_visiting_mobile_dashboard_is_redirected_to_mobile_login(): void
+    {
+        $this->get(route('mobile.dashboard'))
+            ->assertRedirect(route('mobile.login'));
+    }
+
     public function test_mobile_login_rejects_accounts_without_an_active_employee_link(): void
     {
         [, $inactiveUser, $inactiveEmployee] = $this->createEmployeeAccount('MOBILE-INACTIVE', 'mobile-inactive');
@@ -68,7 +74,7 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertOk()
             ->assertSee($employee->name)
             ->assertSee('Presensi hari ini')
-            ->assertSee('mobile/manifest.webmanifest')
+            ->assertSee('employee-mobile.webmanifest')
             ->assertSee('data-pwa-install', false)
             ->assertSee('navigator.serviceWorker', false)
             ->assertSee('data-attendance-form', false)
