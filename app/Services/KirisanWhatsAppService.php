@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompanyUnit;
 use App\Models\PosPreOrder;
 use App\Models\PosSale;
+use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -32,6 +33,47 @@ class KirisanWhatsAppService
             $sale->companyUnit,
             $this->saleMessage($sale, 'TRANSAKSI DIPERBARUI', $changes),
             "pos-sale-{$sale->id}-updated-{$auditId}"
+        );
+    }
+
+    public function sendCashierShiftSummary(
+        User $cashier,
+        CompanyUnit $unit,
+        Collection $sales,
+        Carbon $shiftStartedAt,
+        Carbon $shiftEndedAt,
+        string $shiftId
+    ): ?bool {
+        if ($sales->isEmpty()) {
+            return null;
+        }
+
+        $lines = [
+            'REKAP TRANSAKSI SHIFT',
+            "Unit: {$unit->name}",
+            "Kasir: {$cashier->name}",
+            'Periode: '.$shiftStartedAt->format('d/m/Y H:i').' - '.$shiftEndedAt->format('d/m/Y H:i'),
+            '',
+            'Jumlah transaksi: '.$sales->count(),
+            'Total penjualan: '.$this->money((float) $sales->sum('total')),
+            '',
+            'Rincian pembayaran:',
+        ];
+
+        foreach ($sales->groupBy('payment_method') as $method => $methodSales) {
+            $lines[] = '- '.$this->paymentMethodLabel($method).': '.$this->money((float) $methodSales->sum('total'));
+        }
+
+        $lines[] = '';
+        $lines[] = 'Daftar transaksi:';
+        foreach ($sales as $sale) {
+            $lines[] = '- '.$sale->invoice_number.' | '.$sale->sale_date->format('H:i').' | '.$this->money((float) $sale->total);
+        }
+
+        return $this->send(
+            $unit,
+            implode("\n", $lines),
+            "pos-shift-{$cashier->id}-{$unit->id}-{$shiftId}"
         );
     }
 

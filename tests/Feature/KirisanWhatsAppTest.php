@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CompanyUnit;
 use App\Models\PosPreOrder;
+use App\Models\PosSale;
 use App\Models\Product;
 use App\Services\KirisanWhatsAppService;
 use App\Models\User;
@@ -72,7 +73,7 @@ class KirisanWhatsAppTest extends TestCase
         }
     }
 
-    public function test_saving_a_preorder_and_pos_sale_sends_each_order_to_its_unit_number(): void
+    public function test_pos_sale_whatsapp_is_deferred_to_cashier_logout_and_preorder_notifications_stay_immediate(): void
     {
         $unit = CompanyUnit::query()->create([
             'code' => 'TEST-WA',
@@ -104,6 +105,8 @@ class KirisanWhatsAppTest extends TestCase
             'login' => true,
             'user_id' => $user->id,
             'company_unit_id' => $unit->id,
+            'cashier_shift_started_at' => now()->subHour()->toIso8601String(),
+            'cashier_shift_id' => 'wa-test-shift',
         ];
 
         $response = $this->withSession($session)
@@ -142,10 +145,42 @@ class KirisanWhatsAppTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->withSession(array_merge($session, ['error' => 'WhatsApp tidak dapat dikirim.']))
-            ->get(route('pos.receipt', 1))
-            ->assertOk()
-            ->assertSee('WhatsApp tidak dapat dikirim.');
+        Http::assertSentCount(1);
+
+        $sale = PosSale::query()->firstOrFail();
+        PosSale::withoutGlobalScopes()->create([
+            'company_unit_id' => $unit->id,
+            'cashier_id' => $user->id,
+            'invoice_number' => 'POS-OUTSIDE-SHIFT',
+            'sale_date' => now()->subHours(2),
+            'total' => 500,
+            'amount_received' => 500,
+            'payment_method' => 'cash',
+            'status' => 'paid',
+        ]);
+        $otherCashier = User::query()->create([
+            'company_unit_id' => $unit->id,
+            'username' => 'other-cashier-wa-test',
+            'name' => 'Kasir Lain',
+            'password' => Hash::make('A-strong-test-password'),
+            'level' => 'cashier',
+            'is_active' => true,
+        ]);
+        PosSale::withoutGlobalScopes()->create([
+            'company_unit_id' => $unit->id,
+            'cashier_id' => $otherCashier->id,
+            'invoice_number' => 'POS-OTHER-CASHIER',
+            'sale_date' => now(),
+            'total' => 700,
+            'amount_received' => 700,
+            'payment_method' => 'cash',
+            'status' => 'paid',
+        ]);
+
+        $this->withSession($session)
+            ->get(route('logout'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success', 'Logout berhasil. Rekap transaksi shift telah dikirim melalui WhatsApp.');
 
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Idempotency-Key', 'preorder-1-created')
@@ -154,10 +189,17 @@ class KirisanWhatsAppTest extends TestCase
             && ! str_contains($request['content']['whatsapp']['message']['message'], '2,000')
             && $request['target']['whatsapp'] === '6281234567890'
         );
-        Http::assertSent(fn (Request $request): bool => $request->hasHeader('Idempotency-Key', 'pos-sale-1-created')
-            && str_contains($request['content']['whatsapp']['message']['message'], 'TRANSAKSI BARU')
-            && str_contains($request['content']['whatsapp']['message']['message'], 'Produk Uji × 1 @ Rp 100 = Rp 100')
-            && ! str_contains($request['content']['whatsapp']['message']['message'], '1,000')
+        Http::assertSent(fn (Request $request): bool => $request->hasHeader(
+                'Idempotency-Key',
+                "pos-shift-{$user->id}-{$unit->id}-wa-test-shift"
+            )
+            && str_contains($request['content']['whatsapp']['message']['message'], 'REKAP TRANSAKSI SHIFT')
+            && str_contains($request['content']['whatsapp']['message']['message'], 'Kasir: User WhatsApp')
+            && str_contains($request['content']['whatsapp']['message']['message'], 'Jumlah transaksi: 1')
+            && str_contains($request['content']['whatsapp']['message']['message'], 'Total penjualan: Rp 100')
+            && str_contains($request['content']['whatsapp']['message']['message'], $sale->invoice_number)
+            && ! str_contains($request['content']['whatsapp']['message']['message'], 'POS-OUTSIDE-SHIFT')
+            && ! str_contains($request['content']['whatsapp']['message']['message'], 'POS-OTHER-CASHIER')
         );
     }
 

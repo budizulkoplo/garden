@@ -113,7 +113,7 @@
                 </ul>
             </li>
             <li>
-                <a href="{{ route('logout') }}">
+                <a href="{{ route('logout') }}" onclick="return confirm('Akhiri waktu shift sekarang? Rekap transaksi harian selama shift Anda akan dikirim melalui WhatsApp.')">
                     <i class="fa fa-sign-out"></i> Log out
                 </a>
             </li>

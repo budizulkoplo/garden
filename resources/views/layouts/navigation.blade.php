@@ -141,7 +141,7 @@
                         <ul class="dropdown-menu animated fadeInRight m-t-xs">
                             <li><a class="dropdown-item" href="{{ route('dashboard') }}">Dashboard</a></li>
                             <li class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ route('logout') }}">Logout</a></li>
+                            <li><a class="dropdown-item" href="{{ route('logout') }}" onclick="return confirm('Akhiri waktu shift sekarang? Rekap transaksi harian selama shift Anda akan dikirim melalui WhatsApp.')">Logout</a></li>
                         </ul>
                     </div>
                     <div class="logo-element">{{ $companyShort }}</div>

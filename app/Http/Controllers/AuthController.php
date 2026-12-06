@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PosSale;
 use App\Models\User;
+use App\Services\KirisanWhatsAppService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -83,9 +87,8 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        $user->forceFill([
-            'last_login_at' => now(),
-        ])->save();
+        $shiftStartedAt = now();
+        $user->forceFill(['last_login_at' => $shiftStartedAt])->save();
 
         Session::put([
             'login' => true,
@@ -96,6 +99,8 @@ class AuthController extends Controller
             'foto' => $user->foto,
             'email' => $user->email,
             'company_unit_id' => $user->is_system_admin ? null : $user->company_unit_id,
+            'cashier_shift_started_at' => $shiftStartedAt->toIso8601String(),
+            'cashier_shift_id' => (string) Str::uuid(),
         ]);
 
         return redirect()
@@ -115,6 +120,43 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $user = User::query()->find(Session::get('user_id'));
+        $shiftStartedAt = Session::get('cashier_shift_started_at')
+            ?? $user?->last_login_at?->toIso8601String();
+        $shiftId = Session::get('cashier_shift_id')
+            ?? hash('sha256', $request->session()->getId());
+        $shiftEndedAt = now();
+        $summarySent = false;
+        $summaryFailed = false;
+        $summarySkipped = false;
+
+        if ($user && $shiftStartedAt) {
+            $shiftStartedAt = Carbon::parse($shiftStartedAt);
+            $sales = PosSale::withoutGlobalScopes()
+                ->with('companyUnit')
+                ->where('cashier_id', $user->id)
+                ->where('status', 'paid')
+                ->whereBetween('sale_date', [$shiftStartedAt, $shiftEndedAt])
+                ->orderBy('sale_date')
+                ->get();
+
+            foreach ($sales->groupBy('company_unit_id') as $unitSales) {
+                $unit = $unitSales->first()->companyUnit;
+                $result = app(KirisanWhatsAppService::class)->sendCashierShiftSummary(
+                    $user,
+                    $unit,
+                    $unitSales,
+                    $shiftStartedAt,
+                    $shiftEndedAt,
+                    $shiftId
+                );
+
+                $summarySent = $summarySent || $result === true;
+                $summaryFailed = $summaryFailed || $result === false;
+                $summarySkipped = $summarySkipped || $result === null;
+            }
+        }
+
         Auth::logout();
 
         Session::flush();
@@ -123,8 +165,22 @@ class AuthController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/login')
-                ->with('success', 'Logout berhasil');
+        $response = redirect('/login');
+
+        if ($summaryFailed) {
+            return $response->with('error', 'Logout berhasil, tetapi rekap transaksi gagal dikirim melalui WhatsApp. Silakan periksa log aplikasi.');
+        }
+
+        if ($summarySkipped) {
+            return $response->with('error', 'Logout berhasil, tetapi nomor WhatsApp notifikasi belum tersedia sehingga rekap transaksi tidak terkirim.');
+        }
+
+        return $response->with(
+            'success',
+            $summarySent
+                ? 'Logout berhasil. Rekap transaksi shift telah dikirim melalui WhatsApp.'
+                : 'Logout berhasil'
+        );
 
     }
 
