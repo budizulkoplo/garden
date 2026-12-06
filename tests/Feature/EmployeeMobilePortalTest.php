@@ -74,6 +74,7 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertOk()
             ->assertSee($employee->name)
             ->assertSee('Presensi hari ini')
+            ->assertDontSee('Selamat datang di Garden Mobile.')
             ->assertSee('employee-mobile.webmanifest')
             ->assertSee('data-pwa-install', false)
             ->assertSee('navigator.serviceWorker', false)

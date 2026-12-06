@@ -81,7 +81,7 @@ class EmployeePortalController extends Controller
         ]);
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return redirect()->route('mobile.dashboard')->with('success', 'Selamat datang di Garden Mobile.');
+        return redirect()->route('mobile.dashboard');
     }
 
     public function logout(Request $request): RedirectResponse
