@@ -13,8 +13,12 @@
         </div></div>
         <div class="row">
             @foreach ([
-                ['title' => 'Laporan Penjualan', 'description' => 'Ringkasan transaksi, omzet, dan penjualan terbaru.', 'icon' => 'fa-line-chart', 'route' => 'reports.sales'],
-                ['title' => 'Laporan Persediaan', 'description' => 'Posisi stok bahan baku, stok produk, dan item menipis.', 'icon' => 'fa-cubes', 'route' => 'reports.inventory'],
+                ['title' => 'Laporan Penjualan', 'description' => 'Omzet harian, mingguan, atau bulanan, produk dan kategori terlaris, serta diskon.', 'icon' => 'fa-line-chart', 'route' => 'reports.sales'],
+                ['title' => 'Transaksi & Kasir', 'description' => 'Rincian struk, metode pembayaran, uang tunai diterima, kembalian, dan rekap per kasir.', 'icon' => 'fa-list-alt', 'route' => 'reports.transactions'],
+                ['title' => 'Stok & Inventaris', 'description' => 'Stok tersedia, nilai persediaan, pergerakan barang, dan selisih opname.', 'icon' => 'fa-cubes', 'route' => 'reports.inventory'],
+                ['title' => 'Keuangan & Laba Rugi', 'description' => 'Penjualan kotor dan bersih, diskon, HPP, serta estimasi laba kotor.', 'icon' => 'fa-money', 'route' => 'reports.financial'],
+                ['title' => 'Karyawan & Kasir', 'description' => 'Omzet dan jumlah transaksi kasir, kehadiran, jam kerja, serta jadwal shift.', 'icon' => 'fa-users', 'route' => 'reports.cashiers'],
+                ['title' => 'Pelanggan & Piutang', 'description' => 'Riwayat belanja pelanggan dan saldo pembayaran pre-order yang belum lunas.', 'icon' => 'fa-address-book', 'route' => 'reports.customers'],
                 ['title' => 'Laporan Pembelian', 'description' => 'Riwayat belanja stok dan nilai pembelian bahan baku.', 'icon' => 'fa-cart-plus', 'route' => 'reports.purchases'],
             ] as $report)
                 <div class="col-md-4">

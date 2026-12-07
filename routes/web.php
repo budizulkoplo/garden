@@ -9,6 +9,7 @@ use App\Http\Controllers\HrisOperationsController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\PosPreOrderController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleManagementController;
 use Illuminate\Support\Facades\Route;
@@ -83,8 +84,12 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::get('/pre-order/{preOrder}/nota', [PosPreOrderController::class, 'receipt'])->name('preorders.receipt');
     Route::post('/pre-order/{preOrder}/status', [PosPreOrderController::class, 'updateStatus'])->name('preorders.status');
     Route::get('/laporan', [ModuleController::class, 'reports'])->name('reports.index');
-    Route::get('/laporan/penjualan', [PosController::class, 'reports'])->name('reports.sales');
-    Route::get('/laporan/persediaan', [ModuleController::class, 'inventoryReport'])->name('reports.inventory');
+    Route::get('/laporan/penjualan', [ReportController::class, 'sales'])->name('reports.sales');
+    Route::get('/laporan/transaksi', [ReportController::class, 'transactions'])->name('reports.transactions');
+    Route::get('/laporan/persediaan', [ReportController::class, 'inventory'])->name('reports.inventory');
+    Route::get('/laporan/keuangan', [ReportController::class, 'financial'])->name('reports.financial');
+    Route::get('/laporan/kasir', [ReportController::class, 'cashiers'])->name('reports.cashiers');
+    Route::get('/laporan/pelanggan', [ReportController::class, 'customers'])->name('reports.customers');
     Route::get('/laporan/pembelian', [ModuleController::class, 'purchaseReport'])->name('reports.purchases');
 
     Route::prefix('hris')->name('hris.')->group(function () {

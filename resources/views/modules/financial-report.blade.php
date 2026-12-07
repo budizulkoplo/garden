@@ -1,0 +1,8 @@
+@extends('layouts.app')
+@section('title',$pageTitle)
+@section('content')
+<div class="wrapper wrapper-content animated fadeInRight"><div class="report-heading"><span>LAPORAN</span><h2>Keuangan & Laba Rugi</h2><p>Perhitungan berdasarkan transaksi lunas dan biaya produk yang tercatat.</p></div>@include('modules.partials.report-period-filter')
+<div class="row"><div class="col-md-3"><div class="report-metric"><small>Penjualan kotor</small><strong>Rp {{ number_format($grossSales,0,',','.') }}</strong></div></div><div class="col-md-3"><div class="report-metric"><small>Diskon</small><strong>Rp {{ number_format($discount,0,',','.') }}</strong></div></div><div class="col-md-3"><div class="report-metric"><small>Penjualan bersih</small><strong>Rp {{ number_format($netSales,0,',','.') }}</strong></div></div><div class="col-md-3"><div class="report-metric"><small>HPP</small><strong>Rp {{ number_format($costOfGoodsSold,0,',','.') }}</strong></div></div></div>
+<div class="ibox"><div class="ibox-content"><h3>Estimasi laba kotor: Rp {{ number_format($grossProfit,0,',','.') }}</h3><p>Laba kotor = penjualan bersih − HPP item yang tersimpan di struk.</p></div></div></div>
+@endsection
+@section('scripts')@parent<style>.report-heading{padding:8px 0 16px}.report-heading>span{color:#07845f;font-size:11px;font-weight:700}.report-heading h2{margin:5px 0;color:#164e3b}.report-heading p{color:#71827a}.report-metric{display:flex;flex-direction:column;gap:7px;padding:16px;margin-bottom:18px;border:1px solid #e6eee9;border-radius:10px;background:#fff}.report-metric small{color:#71827a}.report-metric strong{color:#065f46;font-size:18px}</style>@endsection

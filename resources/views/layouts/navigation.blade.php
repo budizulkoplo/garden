@@ -99,7 +99,11 @@
             'items' => [
                 ['label' => 'Ringkasan', 'route' => 'reports.index', 'icon' => 'fa-line-chart'],
                 ['label' => 'Penjualan', 'route' => 'reports.sales', 'icon' => 'fa-bar-chart'],
+                ['label' => 'Transaksi & Kasir', 'route' => 'reports.transactions', 'icon' => 'fa-list-alt'],
                 ['label' => 'Persediaan', 'route' => 'reports.inventory', 'icon' => 'fa-archive'],
+                ['label' => 'Keuangan & Laba Rugi', 'route' => 'reports.financial', 'icon' => 'fa-money'],
+                ['label' => 'Karyawan & Kasir', 'route' => 'reports.cashiers', 'icon' => 'fa-users'],
+                ['label' => 'Pelanggan & Piutang', 'route' => 'reports.customers', 'icon' => 'fa-address-book'],
                 ['label' => 'Pembelian', 'route' => 'reports.purchases', 'icon' => 'fa-file-text-o'],
             ],
         ],

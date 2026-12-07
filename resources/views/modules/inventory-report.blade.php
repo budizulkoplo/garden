@@ -9,10 +9,11 @@
             <h2>Persediaan</h2>
             <p>Ringkasan stok berdasarkan bahan baku dan produk pada unit aktif.</p>
         </div>
+        @include('modules.partials.report-period-filter')
         <div class="row">
             <div class="col-md-4"><div class="report-metric"><small>Bahan baku</small><strong>{{ number_format($ingredients->count()) }}</strong></div></div>
             <div class="col-md-4"><div class="report-metric"><small>Item stok menipis</small><strong>{{ number_format($lowStockIngredients->count() + $lowStockProducts->count()) }}</strong></div></div>
-            <div class="col-md-4"><div class="report-metric"><small>Nilai stok bahan baku</small><strong>Rp {{ number_format($ingredientStockValue, 0, ',', '.') }}</strong></div></div>
+            <div class="col-md-4"><div class="report-metric"><small>Nilai persediaan tercatat</small><strong>Rp {{ number_format($stockValue, 0, ',', '.') }}</strong></div></div>
         </div>
         <div class="ibox">
             <div class="ibox-title"><h5>Stok Bahan Baku</h5></div>
@@ -57,6 +58,10 @@
                 </table>
             </div>
         </div>
+        <div class="ibox"><div class="ibox-title"><h5>Pergerakan Stok Periode Ini</h5></div><div class="ibox-content table-responsive"><table class="table table-hover js-datatable"><thead><tr><th>Jenis</th><th>Item</th><th>Masuk</th><th>Keluar</th><th>Satuan</th></tr></thead><tbody>
+            @forelse($movementRows as $row)<tr><td>{{ $row['type'] }}</td><td>{{ $row['name'] }}</td><td>{{ number_format($row['quantity_in'],3,',','.') }}</td><td>{{ number_format($row['quantity_out'],3,',','.') }}</td><td>{{ $row['unit'] }}</td></tr>@empty<tr><td colspan="5" class="text-center">Belum ada mutasi stok pada periode ini.</td></tr>@endforelse
+        </tbody></table></div></div>
+        <div class="ibox"><div class="ibox-title"><h5>Opname & Selisih</h5></div><div class="ibox-content"><p>{{ number_format($opnameItemCount) }} item diperiksa · Selisih bersih: {{ number_format($opnameNetDifference,3,',','.') }} · Akumulasi selisih absolut: {{ number_format($opnameAbsoluteDifference,3,',','.') }}</p><div class="table-responsive"><table class="table table-hover"><thead><tr><th>Tanggal</th><th>No. Opname</th><th>Jumlah item</th><th>Catatan</th></tr></thead><tbody>@forelse($stockOpnames as $opname)<tr><td>{{ $opname->opname_date->format('d/m/Y') }}</td><td>{{ $opname->opname_number }}</td><td>{{ $opname->items->count() }}</td><td>{{ $opname->notes ?: '-' }}</td></tr>@empty<tr><td colspan="4" class="text-center">Belum ada opname pada periode ini.</td></tr>@endforelse</tbody></table></div></div></div>
     </div>
 @endsection
 
