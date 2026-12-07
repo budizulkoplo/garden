@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\DiningTable;
 use App\Models\Ingredient;
 use App\Models\IngredientPurchase;
+use App\Models\IngredientPurchaseAudit;
 use App\Models\IngredientPurchaseItem;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
@@ -14,7 +15,6 @@ use App\Models\Product;
 use App\Models\RestaurantProfile;
 use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
-use App\Models\RestaurantOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class ModuleController extends Controller
 {
@@ -46,7 +47,7 @@ class ModuleController extends Controller
         ]);
 
         Customer::query()->create([
-            'code' => 'CUS-' . session('company_unit_id') . '-' . str_pad((string) (Customer::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+            'code' => 'CUS-'.session('company_unit_id').'-'.str_pad((string) (Customer::query()->count() + 1), 4, '0', STR_PAD_LEFT),
             'name' => $validated['name'],
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
@@ -82,7 +83,7 @@ class ModuleController extends Controller
         DB::transaction(function () use ($validated, $request) {
             $openingStock = (float) ($validated['opening_stock'] ?? 0);
             $ingredient = Ingredient::query()->create([
-                'code' => 'ING-' . session('company_unit_id') . '-' . str_pad((string) (Ingredient::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+                'code' => 'ING-'.session('company_unit_id').'-'.str_pad((string) (Ingredient::query()->count() + 1), 4, '0', STR_PAD_LEFT),
                 'name' => $validated['name'],
                 'unit' => $validated['unit'],
                 'stock' => $openingStock,
@@ -204,7 +205,7 @@ class ModuleController extends Controller
         $imagePath = $request->file('image')?->store('menu-items', 'public');
         DB::transaction(function () use ($validated, $imagePath) {
             $menuItem = MenuItem::query()->create([
-                'code' => 'MNU-' . str_pad((string) (MenuItem::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+                'code' => 'MNU-'.str_pad((string) (MenuItem::query()->count() + 1), 4, '0', STR_PAD_LEFT),
                 'name' => $validated['name'],
                 'category' => $validated['category'] ?? null,
                 'description' => $validated['description'] ?? null,
@@ -318,7 +319,7 @@ class ModuleController extends Controller
 
         DiningTable::query()->create([
             'name' => $validated['name'],
-            'code' => 'TB-' . str_pad((string) $count, 3, '0', STR_PAD_LEFT),
+            'code' => 'TB-'.str_pad((string) $count, 3, '0', STR_PAD_LEFT),
             'capacity' => $validated['capacity'],
             'location' => $validated['location'] ?? null,
             'qr_token' => (string) Str::uuid(),
@@ -332,7 +333,11 @@ class ModuleController extends Controller
     {
         return view('modules.purchases', [
             'pageTitle' => 'Belanja Bahan Baku',
-            'purchases' => IngredientPurchase::query()->with('items')->latest()->limit(100)->get(),
+            'purchases' => IngredientPurchase::query()
+                ->with(['items', 'payments.user', 'audits.user'])
+                ->latest()
+                ->limit(100)
+                ->get(),
             'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
             'ingredientsJson' => Ingredient::query()->where('is_active', true)->orderBy('name')->get()->map(function (Ingredient $ingredient) {
                 return [
@@ -345,6 +350,24 @@ class ModuleController extends Controller
         ]);
     }
 
+    public function purchaseDebts(): View
+    {
+        $debts = IngredientPurchase::query()
+            ->where('payment_method', 'tempo')
+            ->whereColumn('paid_amount', '<', 'total')
+            ->with(['items', 'payments.user'])
+            ->orderByRaw('due_date IS NULL')
+            ->orderBy('due_date')
+            ->latest('purchase_date')
+            ->get();
+
+        return view('modules.purchase-debts', [
+            'pageTitle' => 'Hutang Supplier',
+            'debts' => $debts,
+            'debtTotal' => $debts->sum(fn (IngredientPurchase $purchase) => (float) $purchase->total - (float) $purchase->paid_amount),
+        ]);
+    }
+
     public function storePurchase(Request $request): RedirectResponse
     {
         $unitId = (int) $request->session()->get('company_unit_id');
@@ -352,6 +375,9 @@ class ModuleController extends Controller
             'purchase_date' => ['required', 'date'],
             'supplier_name' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
+            'payment_method' => ['required', Rule::in(['cash', 'tempo'])],
+            'due_date' => ['required_if:payment_method,tempo', 'nullable', 'date', 'after_or_equal:purchase_date'],
+            'receipt' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:8192'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.ingredient_id' => [
                 'required',
@@ -362,70 +388,149 @@ class ModuleController extends Controller
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
         ]);
 
-        DB::transaction(function () use ($validated, $request, $unitId) {
-            $total = 0;
-            $lockedIngredients = Ingredient::query()
-                ->where('company_unit_id', $unitId)
-                ->whereIn('id', collect($validated['items'])->pluck('ingredient_id')->unique())
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-            if ($lockedIngredients->count() !== collect($validated['items'])->pluck('ingredient_id')->unique()->count()) {
-                throw ValidationException::withMessages([
-                    'items' => 'Bahan baku tidak tersedia pada unit toko ini.',
-                ]);
-            }
+        $receiptPath = $request->file('receipt')->store('purchase-receipts', 'public');
+        if (! $receiptPath) {
+            throw new \RuntimeException('Bukti nota gagal disimpan. Silakan coba kembali.');
+        }
 
-            $purchase = IngredientPurchase::query()->create([
-                'invoice_number' => 'BLI-' . now()->format('Ymd') . '-' . str_pad((string) (IngredientPurchase::query()->count() + 1), 4, '0', STR_PAD_LEFT),
-                'purchase_date' => $validated['purchase_date'],
-                'supplier_name' => $validated['supplier_name'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'total' => 0,
-                'created_by' => (int) ($request->session()->get('user_id') ?? 0),
-            ]);
+        try {
+            DB::transaction(function () use ($validated, $request, $unitId, $receiptPath) {
+                $total = 0;
+                $lockedIngredients = Ingredient::query()
+                    ->where('company_unit_id', $unitId)
+                    ->whereIn('id', collect($validated['items'])->pluck('ingredient_id')->unique())
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+                if ($lockedIngredients->count() !== collect($validated['items'])->pluck('ingredient_id')->unique()->count()) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Bahan baku tidak tersedia pada unit toko ini.',
+                    ]);
+                }
 
-            foreach ($validated['items'] as $item) {
-                $ingredient = $lockedIngredients->get((int) $item['ingredient_id']);
-                $quantity = (float) $item['qty'];
-                $purchaseUnitCost = (float) $item['unit_price'];
-                $subtotal = $quantity * $purchaseUnitCost;
-                $total += $subtotal;
-
-                $purchase->items()->create([
-                    'ingredient_id' => $ingredient->id,
-                    'ingredient_name' => $ingredient->name,
-                    'qty' => $item['qty'],
-                    'unit' => $ingredient->unit,
-                    'unit_price' => $item['unit_price'],
-                    'subtotal' => $subtotal,
+                $purchase = IngredientPurchase::query()->create([
+                    'invoice_number' => 'BLI-'.now()->format('Ymd').'-'.str_pad((string) (IngredientPurchase::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+                    'purchase_date' => $validated['purchase_date'],
+                    'supplier_name' => $validated['supplier_name'] ?? null,
+                    'notes' => $validated['notes'] ?? null,
+                    'payment_method' => $validated['payment_method'],
+                    'due_date' => $validated['payment_method'] === 'tempo' ? $validated['due_date'] : null,
+                    'receipt_path' => $receiptPath,
+                    'total' => 0,
+                    'paid_amount' => 0,
+                    'created_by' => (int) ($request->session()->get('user_id') ?? 0),
                 ]);
 
-                $oldStock = (float) $ingredient->stock;
-                $newStock = $oldStock + $quantity;
-                $averageUnitCost = $newStock > 0
-                    ? (($oldStock * (float) $ingredient->unit_cost) + ($quantity * $purchaseUnitCost)) / $newStock
-                    : $purchaseUnitCost;
-                $ingredient->update([
-                    'stock' => $newStock,
-                    'latest_purchase_price' => $averageUnitCost * (float) $ingredient->price_unit_quantity,
+                foreach ($validated['items'] as $item) {
+                    $ingredient = $lockedIngredients->get((int) $item['ingredient_id']);
+                    $quantity = (float) $item['qty'];
+                    $purchaseUnitCost = (float) $item['unit_price'];
+                    $subtotal = $quantity * $purchaseUnitCost;
+                    $total += $subtotal;
+
+                    $purchase->items()->create([
+                        'ingredient_id' => $ingredient->id,
+                        'ingredient_name' => $ingredient->name,
+                        'qty' => $item['qty'],
+                        'unit' => $ingredient->unit,
+                        'unit_price' => $item['unit_price'],
+                        'subtotal' => $subtotal,
+                    ]);
+
+                    $oldStock = (float) $ingredient->stock;
+                    $newStock = $oldStock + $quantity;
+                    $averageUnitCost = $newStock > 0
+                        ? (($oldStock * (float) $ingredient->unit_cost) + ($quantity * $purchaseUnitCost)) / $newStock
+                        : $purchaseUnitCost;
+                    $ingredient->update([
+                        'stock' => $newStock,
+                        'latest_purchase_price' => $averageUnitCost * (float) $ingredient->price_unit_quantity,
+                    ]);
+                    IngredientStockMovement::query()->create([
+                        'ingredient_id' => $ingredient->id,
+                        'ingredient_purchase_id' => $purchase->id,
+                        'user_id' => (int) $request->session()->get('user_id'),
+                        'type' => 'purchase',
+                        'quantity' => $quantity,
+                        'notes' => $purchase->invoice_number,
+                    ]);
+                    $this->refreshProductCosts($ingredient);
+                }
+
+                $paidAmount = $validated['payment_method'] === 'cash' ? $total : 0;
+                $purchase->update([
+                    'total' => $total,
+                    'paid_amount' => $paidAmount,
                 ]);
-                IngredientStockMovement::query()->create([
-                    'ingredient_id' => $ingredient->id,
+
+                if ($paidAmount > 0) {
+                    $purchase->payments()->create([
+                        'company_unit_id' => $unitId,
+                        'user_id' => (int) $request->session()->get('user_id'),
+                        'amount' => $paidAmount,
+                        'paid_at' => now(),
+                        'notes' => 'Pembayaran tunai saat transaksi.',
+                    ]);
+                }
+
+                IngredientPurchaseAudit::query()->create([
+                    'company_unit_id' => $unitId,
                     'ingredient_purchase_id' => $purchase->id,
                     'user_id' => (int) $request->session()->get('user_id'),
-                    'type' => 'purchase',
-                    'quantity' => $quantity,
-                    'notes' => $purchase->invoice_number,
+                    'changes' => [
+                        'message' => 'Transaksi belanja dibuat dengan metode '.($validated['payment_method'] === 'tempo' ? 'tempo' : 'cash').'.',
+                    ],
                 ]);
-                $this->refreshProductCosts($ingredient);
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($receiptPath);
+            throw $exception;
+        }
+
+        return back()->with('success', 'Belanja stok berhasil disimpan.');
+    }
+
+    public function payPurchaseDebt(Request $request, IngredientPurchase $purchase): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $unitId = (int) $request->session()->get('company_unit_id');
+
+        DB::transaction(function () use ($purchase, $validated, $request, $unitId): void {
+            $purchase = IngredientPurchase::query()->whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            if ($purchase->payment_method !== 'tempo') {
+                throw ValidationException::withMessages(['amount' => 'Transaksi ini bukan pembelian tempo.']);
             }
 
-            $purchase->update(['total' => $total]);
+            $outstanding = (float) $purchase->total - (float) $purchase->paid_amount;
+            $amount = round((float) $validated['amount'], 2);
+            if ($amount > $outstanding) {
+                throw ValidationException::withMessages(['amount' => 'Jumlah pelunasan melebihi sisa hutang.']);
+            }
+
+            $purchase->payments()->create([
+                'company_unit_id' => $unitId,
+                'user_id' => (int) $request->session()->get('user_id'),
+                'amount' => $amount,
+                'paid_at' => now(),
+                'notes' => $validated['notes'] ?? null,
+            ]);
+            $purchase->update(['paid_amount' => (float) $purchase->paid_amount + $amount]);
+
+            IngredientPurchaseAudit::query()->create([
+                'company_unit_id' => $unitId,
+                'ingredient_purchase_id' => $purchase->id,
+                'user_id' => (int) $request->session()->get('user_id'),
+                'changes' => [
+                    'message' => 'Pelunasan hutang dicatat sebesar Rp '.number_format($amount, 0, ',', '.').'.',
+                ],
+            ]);
         });
 
-        return back()->with('success', 'Belanja bahan baku berhasil disimpan.');
+        return back()->with('success', 'Pelunasan hutang berhasil dicatat.');
     }
 
     public function stockOpnames(): View
@@ -453,7 +558,7 @@ class ModuleController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $request) {
-            $itemKeys = collect($validated['items'])->map(fn (array $item) => $item['item_type'] . ':' . $item['item_id']);
+            $itemKeys = collect($validated['items'])->map(fn (array $item) => $item['item_type'].':'.$item['item_id']);
             if ($itemKeys->unique()->count() !== $itemKeys->count()) {
                 throw ValidationException::withMessages([
                     'items' => 'Item yang sama tidak boleh dicatat dua kali dalam satu stok opname.',
@@ -461,7 +566,7 @@ class ModuleController extends Controller
             }
 
             $opname = StockOpname::query()->create([
-                'opname_number' => 'OPN-' . now()->format('Ymd') . '-' . str_pad((string) (StockOpname::query()->count() + 1), 4, '0', STR_PAD_LEFT),
+                'opname_number' => 'OPN-'.now()->format('Ymd').'-'.str_pad((string) (StockOpname::query()->count() + 1), 4, '0', STR_PAD_LEFT),
                 'opname_date' => $validated['opname_date'],
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => (int) ($request->session()->get('user_id') ?? 0),

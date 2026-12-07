@@ -142,14 +142,19 @@
                         <h5>Daftar pesanan {{ $monthName }}</h5>
                     </div>
                     <div class="ibox-content table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-hover js-datatable preorder-orders-table">
                             <thead>
                                 <tr><th>Pengambilan</th><th>No. Pre-order / Customer</th><th>Produk / Pesanan</th><th>Total</th><th>Status &amp; Pembayaran</th><th>Tindakan</th></tr>
                             </thead>
                             <tbody>
                             @forelse ($monthOrders as $order)
                                 <tr>
-                                    <td>{{ $order->pickup_at->format('d/m/Y H:i') }}</td>
+                                    <td data-order="{{ $order->pickup_at->timestamp }}">
+                                        {{ $order->pickup_at->format('d/m/Y H:i') }}
+                                        @if (! in_array($order->status, ['completed', 'cancelled'], true) && $order->pickup_at->isPast())
+                                            <br><span class="label label-danger">Terlambat</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         <strong>{{ $order->order_number }}</strong><br>
                                         {{ $order->customer_name }}<br>
@@ -175,6 +180,9 @@
                                         <span class="label label-{{ $order->status === 'completed' ? 'success' : ($order->status === 'cancelled' ? 'default' : ($order->status === 'ready' ? 'primary' : 'info')) }}">{{ $statusLabels[$order->status] ?? $order->status }}</span>
                                         <span class="label label-{{ $order->payment_status === 'paid' ? 'success' : ($order->payment_status === 'dp' ? 'warning' : 'default') }}">{{ $paymentStatusLabels[$order->payment_status] ?? $order->payment_status }}</span>
                                         <small class="preorder-balance">Sisa Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</small>
+                                        @if ($order->status === 'cancelled' && $order->cancellation_reason)
+                                            <small class="text-danger" title="Keterangan pembatalan">Alasan batal: {{ $order->cancellation_reason }}</small>
+                                        @endif
                                     </td>
                                     <td>
                                         <div class="preorder-table-actions">
@@ -209,10 +217,18 @@
                                                 </form>
                                             @endif
                                             @if (in_array($order->status, ['reserved', 'confirmed', 'ready'], true))
-                                                <form method="POST" action="{{ route('preorders.status', $order) }}" onsubmit="return confirm('Batalkan pre-order ini? Stok yang dicadangkan akan dikembalikan.{{ (float) $order->amount_paid > 0 ? ' DP yang sudah dibayar tidak otomatis dikembalikan.' : '' }}')">
+                                                <form method="POST" action="{{ route('preorders.status', $order) }}" class="preorder-cancel-form">
                                                     @csrf
                                                     <input type="hidden" name="status" value="cancelled">
-                                                    <button class="btn btn-xs btn-default" type="submit">Batalkan</button>
+                                                    <details>
+                                                        <summary class="btn btn-xs btn-default">Batalkan</summary>
+                                                        <div class="preorder-cancel-reason">
+                                                            <label for="cancel-reason-{{ $order->id }}">Keterangan pembatalan</label>
+                                                            <textarea id="cancel-reason-{{ $order->id }}" name="cancellation_reason" class="form-control input-sm" rows="2" minlength="3" maxlength="1000" required placeholder="Contoh: customer tidak mengambil pesanan dan sudah dihubungi."></textarea>
+                                                            <small>Stok akan dikembalikan. DP yang sudah dibayar tidak otomatis dikembalikan.</small>
+                                                            <button class="btn btn-xs btn-danger" type="submit">Simpan pembatalan</button>
+                                                        </div>
+                                                    </details>
                                                 </form>
                                             @endif
                                             <a class="btn btn-xs btn-default" href="{{ route('preorders.receipt', $order) }}"><i class="fa fa-print"></i> Nota Order</a>
@@ -407,6 +423,12 @@
         .preorder-status-label { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; }
         .preorder-table-actions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-width:190px; }
         .preorder-table-actions form { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0; }
+        .preorder-cancel-form details { position:relative; }
+        .preorder-cancel-form summary { display:list-item; cursor:pointer; list-style:none; }
+        .preorder-cancel-form summary::-webkit-details-marker { display:none; }
+        .preorder-cancel-reason { position:absolute; z-index:5; top:26px; right:0; width:260px; padding:10px; border:1px solid #dce5e1; border-radius:7px; background:#fff; box-shadow:0 5px 16px rgba(22,44,35,.14); }
+        .preorder-cancel-reason label,.preorder-cancel-reason small { display:block; margin-bottom:6px; }
+        .preorder-cancel-reason .btn { margin-top:8px; }
         .preorder-pay-form select { width:110px; }
         .preorder-pay-form input { width:120px; }
         .preorder-empty { padding:28px 10px; color:#71827a; text-align:center; }

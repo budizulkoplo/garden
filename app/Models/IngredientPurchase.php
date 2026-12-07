@@ -17,16 +17,32 @@ class IngredientPurchase extends Model
         'supplier_name',
         'notes',
         'total',
+        'payment_method',
+        'due_date',
+        'receipt_path',
+        'paid_amount',
         'created_by',
     ];
 
     protected $casts = [
         'purchase_date' => 'date',
+        'due_date' => 'date',
         'total' => 'decimal:2',
+        'paid_amount' => 'decimal:2',
     ];
 
     public function items(): HasMany
     {
         return $this->hasMany(IngredientPurchaseItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(IngredientPurchasePayment::class);
+    }
+
+    public function audits(): HasMany
+    {
+        return $this->hasMany(IngredientPurchaseAudit::class);
     }
 }

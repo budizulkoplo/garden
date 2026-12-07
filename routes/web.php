@@ -1,17 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanyUnitController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmployeePortalController;
+use App\Http\Controllers\HrisController;
+use App\Http\Controllers\HrisOperationsController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\PosPreOrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleManagementController;
-use App\Http\Controllers\HrisController;
-use App\Http\Controllers\HrisOperationsController;
-use App\Http\Controllers\EmployeePortalController;
+use Illuminate\Support\Facades\Route;
 
 /*
 LOGIN
@@ -60,6 +60,8 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::delete('/bahan-baku/{ingredient}', [ModuleController::class, 'destroyIngredient'])->name('ingredients.destroy');
     Route::get('/belanja-stok', [ModuleController::class, 'purchases'])->name('purchases.index');
     Route::post('/belanja-stok', [ModuleController::class, 'storePurchase'])->name('purchases.store');
+    Route::get('/hutang', [ModuleController::class, 'purchaseDebts'])->name('purchases.debts');
+    Route::post('/hutang/{purchase}/pelunasan', [ModuleController::class, 'payPurchaseDebt'])->name('purchases.debts.pay');
     Route::get('/mutasi-stok', [ModuleController::class, 'stockMovements'])->name('inventory.movements');
     Route::post('/mutasi-stok', [ModuleController::class, 'storeStockMovement'])->name('inventory.movements.store');
     Route::get('/stok-opname', [ModuleController::class, 'stockOpnames'])->name('stock-opnames.index');

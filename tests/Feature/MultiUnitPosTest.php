@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CompanyUnit;
 use App\Models\Ingredient;
+use App\Models\IngredientPurchase;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\PosPreOrder;
@@ -14,9 +15,9 @@ use App\Models\StockOpnameItem;
 use App\Models\User;
 use Database\Seeders\CompanyUnitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class MultiUnitPosTest extends TestCase
@@ -45,7 +46,7 @@ class MultiUnitPosTest extends TestCase
             ]);
         }
 
-        (new CompanyUnitSeeder())->run();
+        (new CompanyUnitSeeder)->run();
 
         $daisy = CompanyUnit::query()->where('code', 'DAISY-CREATIVE')->firstOrFail();
         $jungle = CompanyUnit::query()->where('code', 'JUNGLE-AQUATIC')->firstOrFail();
@@ -73,7 +74,7 @@ class MultiUnitPosTest extends TestCase
             'is_system_admin' => false,
         ]);
 
-        (new CompanyUnitSeeder())->run();
+        (new CompanyUnitSeeder)->run();
         $this->assertSame(2, CompanyUnit::query()->count());
     }
 
@@ -87,12 +88,12 @@ class MultiUnitPosTest extends TestCase
         $previousServer = $_SERVER[$key] ?? null;
         $password = 'temporary-test-password';
 
-        putenv($key . '=' . $password);
+        putenv($key.'='.$password);
         $_ENV[$key] = $password;
         $_SERVER[$key] = $password;
 
         try {
-            (new CompanyUnitSeeder())->run();
+            (new CompanyUnitSeeder)->run();
 
             $this->assertSame(4, User::query()->count());
             $this->assertTrue(Hash::check($password, User::query()->where('username', 'eekhlas')->value('password')));
@@ -104,7 +105,7 @@ class MultiUnitPosTest extends TestCase
             if ($previousGetenv === false) {
                 putenv($key);
             } else {
-                putenv($key . '=' . $previousGetenv);
+                putenv($key.'='.$previousGetenv);
             }
             if ($hadEnv) {
                 $_ENV[$key] = $previousEnv;
@@ -654,6 +655,7 @@ class MultiUnitPosTest extends TestCase
     public function test_product_recipe_creation_calculates_hpp_and_stock_purchase_refreshes_it(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
         $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-3', 'Kemasan kaca', 10, 20);
         $session = $this->userSession($user, $firstUnit);
 
@@ -681,14 +683,119 @@ class MultiUnitPosTest extends TestCase
         $this->withSession($session)->post(route('purchases.store'), [
             'purchase_date' => today()->toDateString(),
             'supplier_name' => 'Supplier Test',
+            'payment_method' => 'cash',
+            'receipt' => UploadedFile::fake()->image('nota.png'),
             'items' => [
                 ['ingredient_id' => $ingredient->id, 'qty' => 10, 'unit_price' => 40],
             ],
         ])->assertSessionHas('success');
 
+        $purchase = IngredientPurchase::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('cash', $purchase->payment_method);
+        $this->assertSame(400.0, (float) $purchase->paid_amount);
+        $this->assertSame(1, $purchase->payments()->count());
         $this->assertSame(20.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
         $this->assertSame(30.0, Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->unit_cost);
         $this->assertSame(60.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->cost_price);
+    }
+
+    public function test_tempo_purchase_tracks_receipt_debt_partial_payments_and_full_settlement(): void
+    {
+        Storage::fake('public');
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
+        $ingredient = $this->createIngredient($firstUnit, 'ING-TEMPO-1', 'Kopi', 5, 20);
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)
+            ->get(route('purchases.index'))
+            ->assertOk()
+            ->assertSee('Bukti Nota *')
+            ->assertSee('Riwayat Update')
+            ->assertSee('data-static="true"', false)
+            ->assertSee('purchaseReceiptDropzone')
+            ->assertSee('Seret dan lepas bukti nota di sini')
+            ->assertSee('Nama Barang *');
+
+        $this->withSession($session)->post(route('purchases.store'), [
+            'purchase_date' => today()->toDateString(),
+            'supplier_name' => 'Supplier Tempo',
+            'payment_method' => 'tempo',
+            'due_date' => today()->addDays(7)->toDateString(),
+            'receipt' => UploadedFile::fake()->image('nota-tempo.png'),
+            'items' => [
+                ['ingredient_id' => $ingredient->id, 'qty' => 2, 'unit_price' => 50],
+            ],
+        ])->assertSessionHas('success');
+
+        $purchase = IngredientPurchase::withoutGlobalScopes()->firstOrFail();
+        Storage::disk('public')->assertExists($purchase->receipt_path);
+        $this->assertSame('tempo', $purchase->payment_method);
+        $this->assertSame(0.0, (float) $purchase->paid_amount);
+        $this->assertSame(7.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->assertSame(0, $purchase->payments()->count());
+        $this->assertSame(1, $purchase->audits()->count());
+
+        $this->withSession($session)
+            ->get(route('purchases.debts'))
+            ->assertOk()
+            ->assertSee('Supplier Tempo')
+            ->assertSee('Rp 100');
+
+        $this->withSession($session)->post(route('purchases.debts.pay', $purchase), [
+            'amount' => 30,
+            'notes' => 'Pembayaran sebagian',
+        ])->assertSessionHas('success');
+
+        $purchase->refresh();
+        $this->assertSame(30.0, (float) $purchase->paid_amount);
+        $this->assertSame(1, $purchase->payments()->count());
+        $this->assertSame(2, $purchase->audits()->count());
+
+        $this->withSession($session)->post(route('purchases.debts.pay', $purchase), [
+            'amount' => 70,
+        ])->assertSessionHas('success');
+
+        $purchase->refresh();
+        $this->assertSame(100.0, (float) $purchase->paid_amount);
+        $this->assertSame(7.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
+        $this->withSession($session)->get(route('purchases.debts'))->assertDontSee('Supplier Tempo');
+    }
+
+    public function test_tempo_purchase_rejects_missing_due_date_and_cannot_be_overpaid(): void
+    {
+        Storage::fake('public');
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
+        $ingredient = $this->createIngredient($firstUnit, 'ING-TEMPO-2', 'Gula', 4, 10);
+        $session = $this->userSession($user, $firstUnit);
+        $purchaseData = [
+            'purchase_date' => today()->toDateString(),
+            'supplier_name' => 'Supplier Tempo',
+            'payment_method' => 'tempo',
+            'receipt' => UploadedFile::fake()->image('nota.png'),
+            'items' => [
+                ['ingredient_id' => $ingredient->id, 'qty' => 1, 'unit_price' => 25],
+            ],
+        ];
+
+        $this->withSession($session)
+            ->from(route('purchases.index'))
+            ->post(route('purchases.store'), $purchaseData)
+            ->assertSessionHasErrors('due_date');
+        $this->assertSame(0, IngredientPurchase::withoutGlobalScopes()->count());
+
+        $purchaseData['due_date'] = today()->addDays(7)->toDateString();
+        $this->withSession($session)->post(route('purchases.store'), $purchaseData);
+        $purchase = IngredientPurchase::withoutGlobalScopes()->firstOrFail();
+
+        $this->withSession($session)
+            ->from(route('purchases.debts'))
+            ->post(route('purchases.debts.pay', $purchase), ['amount' => 25.01])
+            ->assertSessionHasErrors('amount');
+
+        $this->assertSame(0.0, (float) $purchase->fresh()->paid_amount);
+        $this->assertSame(5.0, (float) Ingredient::withoutGlobalScopes()->findOrFail($ingredient->id)->stock);
     }
 
     public function test_manual_stock_movement_and_stock_opname_update_ingredient_balance(): void

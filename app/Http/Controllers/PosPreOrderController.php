@@ -800,6 +800,7 @@ class PosPreOrderController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'ready', 'completed', 'cancelled'])],
+            'cancellation_reason' => ['required_if:status,cancelled', 'nullable', 'string', 'min:3', 'max:1000'],
             'payment_method' => ['required_if:status,completed', 'nullable', 'in:cash,transfer,card,qris,ewallet'],
             'amount_received' => ['required_if:status,completed', 'nullable', 'numeric', 'min:0'],
             'return_to' => ['nullable', Rule::in(['pos'])],
@@ -869,7 +870,17 @@ class PosPreOrderController extends Controller
                 }
 
                 $order->items->each(fn ($item) => $item->update(['stock_reserved' => false]));
-                $order->update(['status' => 'cancelled']);
+                $reason = trim($validated['cancellation_reason']);
+                $order->update(['status' => 'cancelled', 'cancellation_reason' => $reason]);
+                PosPreOrderAudit::query()->create([
+                    'company_unit_id' => $order->company_unit_id,
+                    'pos_preorder_id' => $order->id,
+                    'user_id' => (int) $request->session()->get('user_id'),
+                    'changes' => [
+                        'status' => ['from' => $previousStatus, 'to' => 'cancelled'],
+                        'cancellation_reason' => $reason,
+                    ],
+                ]);
                 return;
             }
 

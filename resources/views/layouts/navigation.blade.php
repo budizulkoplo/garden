@@ -68,6 +68,7 @@
             'items' => [
                 ['label' => 'Bahan Baku', 'route' => 'ingredients.index', 'icon' => 'fa-leaf'],
                 ['label' => 'Belanja Stok', 'route' => 'purchases.index', 'icon' => 'fa-cart-plus'],
+                ['label' => 'Hutang Supplier', 'route' => 'purchases.debts', 'icon' => 'fa-credit-card'],
                 ['label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'icon' => 'fa-exchange'],
                 ['label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'icon' => 'fa-check-square-o'],
             ],

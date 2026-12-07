@@ -210,7 +210,7 @@
 
     document.addEventListener('click', function (event) {
         const overlay = event.target instanceof Element ? event.target.closest('.simple-modal-overlay.is-open') : null;
-        if (overlay && event.target === overlay) {
+        if (overlay && overlay.dataset.static !== 'true' && event.target === overlay) {
             overlay.classList.remove('is-open');
             overlay.setAttribute('aria-hidden', 'true');
             if (overlay._returnFocusElement) {
@@ -225,7 +225,7 @@
         }
 
         const modal = document.querySelector('.simple-modal-overlay.is-open');
-        if (modal) {
+        if (modal && modal.dataset.static !== 'true') {
             modal.classList.remove('is-open');
             modal.setAttribute('aria-hidden', 'true');
             if (modal._returnFocusElement) {

@@ -26,6 +26,7 @@ class PosPreOrder extends Model
         'customer_name',
         'customer_phone',
         'status',
+        'cancellation_reason',
         'subtotal',
         'discount',
         'discount_type',

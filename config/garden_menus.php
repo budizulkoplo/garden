@@ -13,6 +13,7 @@ return [
     ['group' => 'Data Unit', 'label' => 'Customer', 'route' => 'customers.index', 'permission' => 'garden.customers', 'icon' => 'fa-users'],
     ['group' => 'Persediaan', 'label' => 'Bahan Baku', 'route' => 'ingredients.index', 'permission' => 'garden.ingredients', 'icon' => 'fa-leaf'],
     ['group' => 'Persediaan', 'label' => 'Belanja Stok', 'route' => 'purchases.index', 'permission' => 'garden.purchases', 'icon' => 'fa-cart-plus'],
+    ['group' => 'Persediaan', 'label' => 'Hutang Supplier', 'route' => 'purchases.debts', 'permission' => 'garden.purchases', 'icon' => 'fa-credit-card'],
     ['group' => 'Persediaan', 'label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'permission' => 'garden.inventory', 'icon' => 'fa-exchange'],
     ['group' => 'Persediaan', 'label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'permission' => 'garden.stock-opnames', 'icon' => 'fa-check-square-o'],
     ['group' => 'HRIS', 'label' => 'Pegawai', 'route' => 'hris.employees.index', 'permission' => 'garden.hris.employees', 'icon' => 'fa-id-card-o'],
