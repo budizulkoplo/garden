@@ -33,7 +33,7 @@ class DashboardController extends Controller
                 ->get()
                 ->filter(fn (Product $product) => $product->available_quantity <= (float) $product->minimum_stock)
                 ->count(),
-            'recentSales' => PosSale::query()->with('cashier')->latest('sale_date')->limit(8)->get(),
+            'recentSales' => PosSale::query()->with('cashier')->latest('sale_date')->get(),
             'overduePickupCount' => PosPreOrder::query()
                 ->whereNotIn('status', ['completed', 'cancelled'])
                 ->where('pickup_at', '<', now())

@@ -98,7 +98,7 @@
                 <div class="ibox">
                     <div class="ibox-title"><h5>Transaksi Terbaru</h5><div class="ibox-tools"><a href="{{ route('reports.index') }}">Lihat laporan</a></div></div>
                     <div class="ibox-content table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-hover js-datatable">
                             <thead><tr><th>Tanggal</th><th>No. Transaksi</th><th>Kasir</th><th>Pembayaran</th><th>Total</th></tr></thead>
                             <tbody>
                             @forelse ($recentSales as $sale)
