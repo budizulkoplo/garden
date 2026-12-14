@@ -6,6 +6,8 @@ use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\EmployeeWorkSchedule;
 use App\Models\Ingredient;
+use App\Models\IngredientPurchase;
+use App\Models\IngredientPurchasePayment;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\OperationalExpense;
@@ -25,6 +27,151 @@ use Illuminate\View\View;
 
 class ReportController extends Controller
 {
+    public function daily(Request $request): View
+    {
+        $validated = $request->validate([
+            'date' => ['nullable', 'date'],
+        ]);
+        $date = Carbon::parse($validated['date'] ?? today()->toDateString());
+        $dateValue = $date->toDateString();
+        $start = $date->copy()->startOfDay();
+        $end = $date->copy()->endOfDay();
+
+        $directSales = PosSale::query()
+            ->where('status', 'paid')
+            ->whereDoesntHave('preOrder')
+            ->whereBetween('sale_date', [$start, $end])
+            ->with(['customer', 'cashier'])
+            ->orderBy('sale_date')
+            ->get();
+        $preOrderPayments = PosPreOrderPayment::query()
+            ->with(['preOrder.payments', 'user'])
+            ->whereBetween('paid_at', [$start, $end])
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get();
+        $purchases = IngredientPurchase::query()
+            ->with('items')
+            ->whereDate('purchase_date', $dateValue)
+            ->orderBy('id')
+            ->get();
+        $supplierPayments = IngredientPurchasePayment::query()
+            ->with('purchase')
+            ->whereBetween('paid_at', [$start, $end])
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get();
+        $operationalExpenses = OperationalExpense::query()
+            ->with('creator')
+            ->whereDate('expense_date', $dateValue)
+            ->orderBy('id')
+            ->get();
+
+        $transactions = collect();
+        foreach ($directSales as $sale) {
+            $materialTalangan = (float) $sale->material_talangan;
+            $transactions->push([
+                'sort_at' => $sale->sale_date->timestamp,
+                'date' => $sale->sale_date,
+                'type' => 'Penjualan POS',
+                'reference' => $sale->invoice_number,
+                'description' => $sale->customer?->name ?? 'Pelanggan umum',
+                'amount' => (float) $sale->total,
+                'material_talangan' => $materialTalangan,
+                'discount' => (float) $sale->discount,
+                'recognized_revenue' => max((float) $sale->total - $materialTalangan, 0),
+            ]);
+        }
+
+        foreach ($preOrderPayments as $payment) {
+            $paymentType = match ($payment->payment_type) {
+                'dp' => 'DP Pre-order',
+                'settlement' => 'Pelunasan Pre-order',
+                default => 'Pembayaran Pre-order',
+            };
+            $transactions->push([
+                'sort_at' => $payment->paid_at->timestamp,
+                'date' => $payment->paid_at,
+                'type' => $paymentType,
+                'reference' => $payment->preOrder?->order_number ?? 'Pre-order dihapus',
+                'description' => $payment->payment_method.' · '.($payment->user?->name ?? 'Kasir'),
+                'amount' => (float) $payment->amount,
+                'material_talangan' => $payment->recognized_material_talangan,
+                'discount' => $payment->recognized_discount_share,
+                'recognized_revenue' => $payment->recognized_revenue,
+            ]);
+        }
+
+        foreach ($purchases as $purchase) {
+            $transactions->push([
+                'sort_at' => Carbon::parse($purchase->purchase_date)->startOfDay()->timestamp,
+                'date' => Carbon::parse($purchase->purchase_date),
+                'type' => 'Belanja stok',
+                'reference' => $purchase->invoice_number,
+                'description' => $purchase->supplier_name ?: 'Supplier tidak diisi',
+                'amount' => (float) $purchase->total,
+                'material_talangan' => 0,
+                'discount' => 0,
+                'recognized_revenue' => 0,
+            ]);
+        }
+
+        foreach ($supplierPayments as $payment) {
+            $transactions->push([
+                'sort_at' => $payment->paid_at->timestamp,
+                'date' => $payment->paid_at,
+                'type' => 'Pembayaran supplier',
+                'reference' => $payment->purchase?->invoice_number ?? 'Pembelian dihapus',
+                'description' => $payment->purchase?->supplier_name ?: 'Supplier tidak diisi',
+                'amount' => (float) $payment->amount,
+                'material_talangan' => 0,
+                'discount' => 0,
+                'recognized_revenue' => 0,
+            ]);
+        }
+
+        foreach ($operationalExpenses as $expense) {
+            $transactions->push([
+                'sort_at' => $expense->expense_date->startOfDay()->timestamp,
+                'date' => $expense->expense_date,
+                'type' => 'Pengeluaran operasional',
+                'reference' => 'EXP-'.$expense->id,
+                'description' => $expense->category.' · '.$expense->description,
+                'amount' => (float) $expense->amount,
+                'material_talangan' => 0,
+                'discount' => 0,
+                'recognized_revenue' => 0,
+            ]);
+        }
+
+        $posSalesTotal = $directSales->sum(fn (PosSale $sale) => max((float) $sale->total - (float) $sale->material_talangan, 0));
+        $preOrderSalesTotal = $preOrderPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_revenue);
+        $preOrderDpTotal = $preOrderPayments
+            ->where('payment_type', 'dp')
+            ->sum(fn (PosPreOrderPayment $payment) => (float) $payment->amount);
+        $preOrderSettlementTotal = $preOrderPayments
+            ->where('payment_type', 'settlement')
+            ->sum(fn (PosPreOrderPayment $payment) => (float) $payment->amount);
+
+        return view('modules.daily-report', [
+            'pageTitle' => 'Laporan Harian',
+            'date' => $dateValue,
+            'transactions' => $transactions->sortBy('sort_at')->values(),
+            'posSalesTotal' => $posSalesTotal,
+            'preOrderSalesTotal' => $preOrderSalesTotal,
+            'recognizedSalesTotal' => $posSalesTotal + $preOrderSalesTotal,
+            'preOrderDpTotal' => $preOrderDpTotal,
+            'preOrderSettlementTotal' => $preOrderSettlementTotal,
+            'materialTalanganTotal' => $directSales->sum(fn (PosSale $sale) => (float) $sale->material_talangan)
+                + $preOrderPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_material_talangan),
+            'discountTotal' => $directSales->sum(fn (PosSale $sale) => (float) $sale->discount)
+                + $preOrderPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_discount_share),
+            'purchasesTotal' => $purchases->sum(fn (IngredientPurchase $purchase) => (float) $purchase->total),
+            'supplierPaymentsTotal' => $supplierPayments->sum(fn (IngredientPurchasePayment $payment) => (float) $payment->amount),
+            'operationalExpensesTotal' => $operationalExpenses->sum(fn (OperationalExpense $expense) => (float) $expense->amount),
+        ]);
+    }
+
     public function sales(Request $request): View
     {
         $range = $this->periodRange($request);

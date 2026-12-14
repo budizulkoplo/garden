@@ -99,6 +99,7 @@
             'heading' => 'Laporan',
             'items' => [
                 ['label' => 'Ringkasan', 'route' => 'reports.index', 'icon' => 'fa-line-chart'],
+                ['label' => 'Laporan Harian', 'route' => 'reports.daily', 'icon' => 'fa-calendar'],
                 ['label' => 'Penjualan', 'route' => 'reports.sales', 'icon' => 'fa-bar-chart'],
                 ['label' => 'Transaksi & Kasir', 'route' => 'reports.transactions', 'icon' => 'fa-list-alt'],
                 ['label' => 'Persediaan', 'route' => 'reports.inventory', 'icon' => 'fa-archive'],

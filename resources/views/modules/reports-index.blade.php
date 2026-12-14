@@ -13,6 +13,7 @@
         </div></div>
         <div class="row">
             @foreach ([
+                ['title' => 'Laporan Harian', 'description' => 'Ringkasan penjualan, DP, talangan, diskon, belanja stok, pembayaran supplier, dan pengeluaran berdasarkan tanggal.', 'icon' => 'fa-calendar', 'route' => 'reports.daily'],
                 ['title' => 'Laporan Penjualan', 'description' => 'Omzet harian, mingguan, atau bulanan, produk dan kategori terlaris, serta diskon.', 'icon' => 'fa-line-chart', 'route' => 'reports.sales'],
                 ['title' => 'Transaksi & Kasir', 'description' => 'Rincian struk, metode pembayaran, uang tunai diterima, kembalian, dan rekap per kasir.', 'icon' => 'fa-list-alt', 'route' => 'reports.transactions'],
                 ['title' => 'Stok & Inventaris', 'description' => 'Stok tersedia, nilai persediaan, pergerakan barang, dan selisih opname.', 'icon' => 'fa-cubes', 'route' => 'reports.inventory'],

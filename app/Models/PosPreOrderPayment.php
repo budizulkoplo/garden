@@ -71,6 +71,18 @@ class PosPreOrderPayment extends Model
         return (float) $order->discount * $this->recognized_revenue / $recognizedTotal;
     }
 
+    public function getRecognizedMaterialTalanganAttribute(): float
+    {
+        $order = $this->preOrder;
+        if (! $order) {
+            return 0;
+        }
+
+        $materialTotal = min(max((float) $order->material_talangan, 0), max((float) $order->total, 0));
+
+        return round(min((float) $this->amount, max($materialTotal - $this->previousPaymentsAmount($order), 0)), 2);
+    }
+
     private function previousPaymentsAmount(PosPreOrder $order): float
     {
         if (! $this->paid_at || ! $this->exists) {
