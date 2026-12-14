@@ -48,12 +48,15 @@
 
     $menuGroups = [
         [
-            'heading' => 'Penjualan',
+            'heading' => 'Kasir',
             'items' => [
                 ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'fa-th-large'],
-                ['label' => 'Kasir POS', 'route' => 'pos.index', 'icon' => 'fa-shopping-cart'],
+                ['label' => 'Penjualan', 'route' => 'pos.index', 'icon' => 'fa-shopping-cart'],
                 ['label' => 'Riwayat Transaksi', 'route' => 'pos.history', 'icon' => 'fa-history'],
                 ['label' => 'Pre-order', 'route' => 'preorders.index', 'icon' => 'fa-calendar-check-o'],
+                ['label' => 'Belanja Stok', 'route' => 'purchases.index', 'icon' => 'fa-cart-plus'],
+                ['label' => 'Hutang Supplier', 'route' => 'purchases.debts', 'icon' => 'fa-credit-card'],
+                ['label' => 'Pengeluaran', 'route' => 'expenses.index', 'icon' => 'fa-money'],
             ],
         ],
         [
@@ -67,8 +70,6 @@
             'heading' => 'Persediaan',
             'items' => [
                 ['label' => 'Bahan Baku', 'route' => 'ingredients.index', 'icon' => 'fa-leaf'],
-                ['label' => 'Belanja Stok', 'route' => 'purchases.index', 'icon' => 'fa-cart-plus'],
-                ['label' => 'Hutang Supplier', 'route' => 'purchases.debts', 'icon' => 'fa-credit-card'],
                 ['label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'icon' => 'fa-exchange'],
                 ['label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'icon' => 'fa-check-square-o'],
             ],

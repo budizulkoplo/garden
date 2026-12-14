@@ -2,16 +2,16 @@
 @section('title', $pageTitle)
 @section('content')
 <div class="wrapper wrapper-content animated fadeInRight">
-    <div class="report-heading"><span>LAPORAN</span><h2>Penjualan</h2><p>Omzet dan rincian produk untuk unit aktif.</p></div>
+    <div class="report-heading"><span>LAPORAN</span><h2>Penjualan</h2><p>Omzet pre-order mengikuti tanggal DP/pelunasan. Material talangan tidak dihitung sebagai omzet.</p></div>
     @include('modules.partials.report-period-filter')
     <div class="row">
-        <div class="col-md-3"><div class="report-metric"><small>Transaksi lunas</small><strong>{{ number_format($salesCount) }}</strong></div></div>
+        <div class="col-md-3"><div class="report-metric"><small>Transaksi / pembayaran</small><strong>{{ number_format($salesCount) }}</strong></div></div>
         <div class="col-md-3"><div class="report-metric"><small>Omzet kotor</small><strong>Rp {{ number_format($grossSales, 0, ',', '.') }}</strong></div></div>
         <div class="col-md-3"><div class="report-metric"><small>Diskon</small><strong>Rp {{ number_format($salesDiscount, 0, ',', '.') }}</strong></div></div>
         <div class="col-md-3"><div class="report-metric"><small>Penjualan bersih</small><strong>Rp {{ number_format($salesTotal, 0, ',', '.') }}</strong></div></div>
     </div>
     <div class="ibox"><div class="ibox-title"><h5>Omzet Harian</h5></div><div class="ibox-content table-responsive">
-        <table class="table table-hover js-datatable"><thead><tr><th>Tanggal</th><th>Transaksi</th><th>Kotor</th><th>Diskon</th><th>Bersih</th></tr></thead><tbody>
+        <table class="table table-hover js-datatable"><thead><tr><th>Tanggal</th><th>Transaksi / pembayaran</th><th>Kotor</th><th>Diskon</th><th>Omzet</th></tr></thead><tbody>
         @forelse($dailyRows as $row)<tr><td>{{ \Carbon\Carbon::parse($row['date'])->format('d/m/Y') }}</td><td>{{ $row['transactions'] }}</td><td>Rp {{ number_format($row['gross_sales'],0,',','.') }}</td><td>Rp {{ number_format($row['discount'],0,',','.') }}</td><td>Rp {{ number_format($row['sales'],0,',','.') }}</td></tr>@empty<tr><td colspan="5" class="text-center">Belum ada penjualan pada periode ini.</td></tr>@endforelse
         </tbody></table>
     </div></div>

@@ -51,6 +51,7 @@
     ])->values();
     $discountType = old('discount_type', $isEdit ? ($order->discount_type ?? 'amount') : 'amount');
     $discountValue = old('discount', $isEdit ? ($order->discount_value ?? $order->discount) : 0);
+    $materialTalangan = old('material_talangan', $isEdit ? $order->material_talangan : 0);
     $pickupValue = old('pickup_at', $isEdit ? $order->pickup_at->format('Y-m-d\TH:i') : $pickupAt);
     $customerName = old('customer_name', $isEdit ? $order->customer_name : '');
     $customerPhone = old('customer_phone', $isEdit ? $order->customer_phone : '');
@@ -160,9 +161,14 @@
                                             </div>
                                         </div>
 
+                                        <div class="form-group">
+                                            <label for="preorderMaterialTalangan">Material talangan (Rp)</label>
+                                            <input id="preorderMaterialTalangan" name="material_talangan" type="number" min="0" step="0.01" value="{{ $materialTalangan }}" class="form-control">
+                                        </div>
+
                                         @if(!$isEdit)
                                             <div class="form-group preorder-down-payment-group" id="preorderDownPaymentGroup">
-                                                <label for="preorderDownPayment">Uang muka / DP (Rp)</label>
+                                                <label for="preorderDownPayment">DP / pembayaran penuh (Rp)</label>
                                                 <input id="preorderDownPayment" name="down_payment" type="number" min="0" step="0.01" value="{{ old('down_payment', 0) }}" class="form-control">
                                             </div>
                                             <div class="form-group" id="preorderDownPaymentMethodGroup" hidden>
@@ -264,7 +270,10 @@
                                     <div><span>Diskon</span><strong id="preorderDiscountValue">− Rp 0</strong></div>
                                 </div>
                                 <div class="pos-total-row preorder-total-row">
-                                    <span>Total pre-order</span><strong id="preorderTotal">Rp 0</strong>
+                                    <span>Total nota</span><strong id="preorderTotal">Rp 0</strong>
+                                </div>
+                                <div class="preorder-balance-row">
+                                    <span>Total pembayaran</span><strong id="preorderPayableTotal">Rp 0</strong>
                                 </div>
                                 <div class="preorder-balance-row">
                                     <span>{{ $isEdit ? 'Sisa setelah DP' : 'Sisa pembayaran' }}</span><strong id="preorderBalance">Rp 0</strong>
@@ -505,6 +514,7 @@
     const submitIcon = submitButton.querySelector('[data-submit-icon]');
     const submitLabel = submitButton.querySelector('[data-submit-label]');
     const downPaymentField = document.getElementById('preorderDownPayment');
+    const materialTalanganField = document.getElementById('preorderMaterialTalangan');
     const downPaymentMethodGroup = document.getElementById('preorderDownPaymentMethodGroup');
     const downPaymentMethod = document.getElementById('preorderDownPaymentMethod');
     const amountPaid = Number(form.dataset.paid) || 0;
@@ -650,10 +660,12 @@
     function updateTotals() {
         const { subtotal, discount, total } = calculateTotals();
         const downPayment = downPaymentField ? Math.max(0, Number(downPaymentField.value) || 0) : amountPaid;
+        const payableTotal = total;
         document.getElementById('preorderSubtotal').textContent = money(subtotal);
         document.getElementById('preorderDiscountValue').textContent = '− ' + money(discount);
         document.getElementById('preorderTotal').textContent = money(total);
-        document.getElementById('preorderBalance').textContent = money(Math.max(0, total - downPayment));
+        document.getElementById('preorderPayableTotal').textContent = money(payableTotal);
+        document.getElementById('preorderBalance').textContent = money(Math.max(0, payableTotal - downPayment));
         if (downPaymentMethodGroup) {
             downPaymentMethodGroup.hidden = downPayment <= 0;
             downPaymentMethod.disabled = downPayment <= 0;
@@ -855,6 +867,7 @@
         button.addEventListener('click', () => setDownPaymentMethod(button.dataset.downPaymentMethod));
     });
     document.getElementById('preorderDiscount').addEventListener('input', updateTotals);
+    materialTalanganField.addEventListener('input', updateTotals);
     if (downPaymentField) downPaymentField.addEventListener('input', updateTotals);
     const mobileNextButton = document.querySelector('[data-scroll-to="preorderCheckoutFields"]');
     if (mobileNextButton) {
@@ -871,6 +884,8 @@
         errorBox.hidden = true;
         const { subtotal, discount, total } = calculateTotals();
         const downPayment = downPaymentField ? Number(downPaymentField.value) || 0 : amountPaid;
+        const materialTalangan = Math.max(0, Number(materialTalanganField.value) || 0);
+        const payableTotal = total;
         const discountInput = Math.max(0, Number(document.getElementById('preorderDiscount').value) || 0);
         const discountType = document.getElementById('preorderDiscountType').value;
         if (activeType === 'product' && selected.size === 0) {
@@ -898,19 +913,24 @@
             showError('Diskon harus lebih kecil dari subtotal pesanan.');
             return;
         }
+        if (materialTalangan > total) {
+            event.preventDefault();
+            showError('Material talangan tidak boleh melebihi total pre-order.');
+            return;
+        }
         if (downPaymentMethodGroup && downPayment > 0 && !downPaymentMethod.value) {
             event.preventDefault();
             showError('Pilih metode pembayaran untuk DP.');
             return;
         }
-        if (!editMode && downPayment > 0 && downPayment >= total) {
+        if (!editMode && downPayment > total) {
             event.preventDefault();
-            showError('DP harus lebih kecil dari total pre-order.');
+            showError('DP tidak boleh melebihi total pre-order.');
             return;
         }
-        if (editMode && total <= amountPaid) {
+        if (editMode && total < amountPaid) {
             event.preventDefault();
-            showError('Total baru harus lebih besar dari DP yang sudah dibayarkan.');
+            showError('Total baru tidak boleh kurang dari jumlah yang sudah dibayarkan.');
             return;
         }
 

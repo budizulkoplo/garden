@@ -33,7 +33,7 @@ class PosController extends Controller
             'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
             'sales' => PosSale::query()->with(['customer', 'cashier'])->latest('sale_date')->limit(20)->get(),
-            'pickupOrders' => PosPreOrder::query()->with(['items', 'customItems'])->where('status', 'ready')->whereColumn('amount_paid', '<', 'total')->orderBy('pickup_at')->limit(100)->get(),
+            'pickupOrders' => PosPreOrder::query()->with(['items', 'customItems'])->where('status', 'ready')->orderBy('pickup_at')->limit(100)->get(),
             'unit' => CompanyUnit::query()->findOrFail(session('company_unit_id')),
         ]);
     }
@@ -93,6 +93,7 @@ class PosController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
             'discount_type' => ['required', Rule::in(['amount', 'percent'])],
             'discount' => ['required', 'numeric', 'min:0'],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'payment_method' => ['required', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
             'amount_received' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -211,6 +212,10 @@ class PosController extends Controller
             $discount = $discountType === 'percent' ? round($subtotal * $discountValue / 100, 2) : $discountValue;
             if ($discount > $subtotal) throw ValidationException::withMessages(['discount' => 'Diskon tidak boleh melebihi subtotal transaksi.']);
             $total = round($subtotal - $discount, 2);
+            $materialTalangan = (float) ($validated['material_talangan'] ?? 0);
+            if ($materialTalangan > $total) {
+                throw ValidationException::withMessages(['material_talangan' => 'Material talangan tidak boleh melebihi total transaksi.']);
+            }
             $amountReceived = $validated['payment_method'] === 'cash' ? (float) ($validated['amount_received'] ?? 0) : $total;
             if ($amountReceived < $total) throw ValidationException::withMessages(['amount_received' => 'Uang diterima harus minimal sebesar total transaksi.']);
             $newChange = max($amountReceived - $total, 0);
@@ -241,6 +246,7 @@ class PosController extends Controller
             $recordChange('subtotal', 'Subtotal', $formatMoney((float) $sale->subtotal), $formatMoney($subtotal));
             $recordChange('discount', 'Diskon', $formatDiscount($oldDiscountType, $oldDiscountValue, (float) $sale->discount), $formatDiscount($discountType, $discountValue, $discount));
             $recordChange('total', 'Total', $formatMoney((float) $sale->total), $formatMoney($total));
+            $recordChange('material_talangan', 'Material talangan', $formatMoney((float) $sale->material_talangan), $formatMoney($materialTalangan));
             $recordChange('payment_method', 'Metode pembayaran', $paymentLabels[$sale->payment_method] ?? $sale->payment_method, $paymentLabels[$validated['payment_method']]);
             $recordChange('amount_received', 'Uang diterima', $formatMoney((float) $sale->amount_received), $formatMoney($amountReceived));
             $recordChange('change_amount', 'Kembalian', $formatMoney((float) $sale->change_amount), $formatMoney($newChange));
@@ -309,6 +315,7 @@ class PosController extends Controller
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'total' => $total,
+                'material_talangan' => $materialTalangan,
                 'amount_received' => $amountReceived,
                 'change_amount' => $newChange,
                 'payment_method' => $validated['payment_method'],
@@ -349,6 +356,7 @@ class PosController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'payment_method' => ['required', 'in:cash,transfer,card,qris,ewallet'],
             'amount_received' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -484,6 +492,10 @@ class PosController extends Controller
                 throw ValidationException::withMessages(['discount' => 'Diskon tidak boleh melebihi subtotal.']);
             }
             $total = round($subtotal - $discount, 2);
+            $materialTalangan = (float) ($validated['material_talangan'] ?? 0);
+            if ($materialTalangan > $total) {
+                throw ValidationException::withMessages(['material_talangan' => 'Material talangan tidak boleh melebihi total transaksi.']);
+            }
             $amountReceived = $validated['payment_method'] === 'cash' ? (float) ($validated['amount_received'] ?? 0) : $total;
             if ($amountReceived < $total) {
                 throw ValidationException::withMessages(['amount_received' => 'Jumlah pembayaran kurang dari total transaksi.']);
@@ -502,6 +514,7 @@ class PosController extends Controller
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'total' => $total,
+                'material_talangan' => $materialTalangan,
                 'amount_received' => $amountReceived,
                 'change_amount' => max($amountReceived - $total, 0),
                 'payment_method' => $validated['payment_method'],
@@ -582,6 +595,7 @@ class PosController extends Controller
             'custom_specifications' => ['required', 'string', 'max:5000'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', 'in:cash,transfer,card,qris,ewallet'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -600,20 +614,24 @@ class PosController extends Controller
             throw ValidationException::withMessages(['discount' => 'Diskon harus lebih kecil dari estimasi harga.']);
         }
         $total = round($subtotal - $discount, 2);
+        $materialTalangan = (float) ($validated['material_talangan'] ?? 0);
+        if ($materialTalangan > $total) {
+            throw ValidationException::withMessages(['material_talangan' => 'Material talangan tidak boleh melebihi total pre-order.']);
+        }
         $downPayment = (float) ($validated['down_payment'] ?? 0);
         if ($downPayment > 0 && empty($validated['down_payment_method'])) {
             throw ValidationException::withMessages([
                 'down_payment_method' => 'Pilih metode pembayaran untuk uang muka.',
             ]);
         }
-        if ($downPayment >= $total) {
+        if ($downPayment > $total) {
             throw ValidationException::withMessages([
-                'down_payment' => 'Uang muka harus lebih kecil dari estimasi harga agar pelunasan tetap dilakukan saat pengambilan.',
+                'down_payment' => 'DP tidak boleh melebihi estimasi harga.',
             ]);
         }
 
         $pickupAt = Carbon::parse($validated['pickup_at']);
-        $orderId = DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $discountType, $discountValue, $discount, $total, $downPayment): int {
+        $orderId = DB::transaction(function () use ($validated, $request, $unitId, $pickupAt, $discountType, $discountValue, $discount, $total, $materialTalangan, $downPayment): int {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
             $customer = null;
             if (! empty($validated['customer_id'])) {
@@ -652,8 +670,9 @@ class PosController extends Controller
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'total' => $total,
+                'material_talangan' => $materialTalangan,
                 'amount_paid' => $downPayment,
-                'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
+                'payment_status' => $downPayment >= $total && $total > 0 ? 'paid' : ($downPayment > 0 ? 'dp' : 'unpaid'),
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => (int) $request->session()->get('user_id'),
             ]);
@@ -715,7 +734,7 @@ class PosController extends Controller
             + strlen((string) ($preOrder?->specifications ?? ''))
             + (int) $sale->items->sum(fn ($item) => strlen((string) $item->product_name) + strlen((string) $item->item_description));
         $estimatedTextLines = (int) ceil($descriptionLength / 34);
-        $pageHeight = 410 + ($sale->items->count() * 55) + ($preOrder?->payments->count() ?? 0) * 20 + ($estimatedTextLines * 10);
+        $pageHeight = 450 + ($sale->items->count() * 55) + ($preOrder?->payments->count() ?? 0) * 20 + ($estimatedTextLines * 10);
 
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('modules.pos-receipt-pdf', [
             'sale' => $sale,

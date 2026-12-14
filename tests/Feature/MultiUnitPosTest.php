@@ -315,6 +315,7 @@ class MultiUnitPosTest extends TestCase
         $session = $this->userSession($user, $firstUnit);
 
         $this->withSession($session)->post(route('preorders.store'), [
+            'order_type' => 'product',
             'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
             'customer_name' => 'Customer Test',
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
@@ -438,6 +439,7 @@ class MultiUnitPosTest extends TestCase
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
         $ingredient = $this->createIngredient($firstUnit, 'ING-DAISY-CUSTOM', 'Bahan custom', 10, 20);
+        $user->update(['is_system_admin' => true]);
         $pickupAt = now()->addDay();
 
         $this->withSession($this->userSession($user, $firstUnit))
@@ -469,6 +471,55 @@ class MultiUnitPosTest extends TestCase
             'payment_type' => 'dp',
             'amount' => 100,
         ]);
+    }
+
+    public function test_preorder_can_be_paid_in_full_as_dp_before_pickup(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-FULL-DP', 'Produk DP Lunas'));
+        $user->update(['is_system_admin' => true]);
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'order_type' => 'product',
+            'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
+            'customer_mode' => 'new',
+            'customer_name' => 'Customer DP Lunas',
+            'customer_phone' => '08123456789',
+            'customer_address' => 'Alamat customer',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'material_talangan' => 50,
+            'down_payment' => 200,
+            'down_payment_method' => 'transfer',
+        ])->assertSessionDoesntHaveErrors();
+
+        $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(200.0, (float) $order->total);
+        $this->assertSame(200.0, (float) $order->amount_paid);
+        $this->assertSame(0.0, $order->balance_due);
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertDatabaseHas('pos_preorder_payments', [
+            'pos_preorder_id' => $order->id,
+            'payment_type' => 'dp',
+            'amount' => 200,
+        ]);
+
+        $order->update(['status' => 'ready']);
+        $this->withSession($session)
+            ->get(route('pos.index'))
+            ->assertOk()
+            ->assertSee($order->order_number);
+
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'completed',
+            'payment_method' => 'cash',
+            'amount_received' => 0,
+        ])->assertSessionHas('success');
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(0.0, (float) $sale->change_amount);
+        $this->assertSame(200.0, (float) $sale->amount_received);
+        $this->assertSame('paid', $order->fresh()->payment_status);
     }
 
     public function test_custom_preorder_supports_multiple_items_through_edit_and_pickup(): void
@@ -650,6 +701,125 @@ class MultiUnitPosTest extends TestCase
         $this->assertSame(150.0, (float) $sale->amount_received);
         $this->assertSame(2, PosPreOrderPayment::withoutGlobalScopes()->count());
         $this->assertSame(['dp', 'settlement'], PosPreOrderPayment::withoutGlobalScopes()->orderBy('id')->pluck('payment_type')->all());
+    }
+
+    public function test_pos_material_talangan_keeps_the_invoice_total_and_is_excluded_from_sales(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-MATERIAL-1', 'Produk Material'));
+        $session = $this->userSession($user, $firstUnit);
+
+        $this->withSession($session)
+            ->get(route('pos.index'))
+            ->assertOk()
+            ->assertSee('name="material_talangan"', false)
+            ->assertDontSee('posMaterialTalanganValue')
+            ->assertDontSee('posAmountDue');
+        $this->withSession($session)->post(route('pos.store'), [
+            'customer_mode' => 'walkin',
+            'items' => [['type' => 'product', 'product_id' => $product->id, 'quantity' => 2]],
+            'discount' => 0,
+            'material_talangan' => 100,
+            'payment_method' => 'cash',
+            'amount_received' => 200,
+        ])->assertRedirect();
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('200.00', $sale->total);
+        $this->assertSame('100.00', $sale->material_talangan);
+        $this->assertSame(0.0, (float) $sale->change_amount);
+
+        $this->withSession($session)
+            ->get(route('pos.receipt', $sale))
+            ->assertOk()
+            ->assertSee('TOTAL NOTA')
+            ->assertSee('Rp 200')
+            ->assertDontSee('Material talangan')
+            ->assertDontSee('Tidak dihitung sebagai omzet dan mengurangi jumlah yang ditagihkan.')
+            ->assertSee('Dibayar')
+            ->assertSee('Kembalian')
+            ->assertSee('Rp 0');
+
+        $this->withSession($session)
+            ->get(route('reports.sales', ['period' => 'daily', 'date' => today()->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('salesTotal', 100.0);
+        foreach (['reports.transactions', 'reports.financial', 'reports.cashiers'] as $routeName) {
+            $this->withSession($session)->get(route($routeName))->assertOk();
+        }
+    }
+
+    public function test_preorder_dp_and_settlement_are_reported_on_their_payment_dates(): void
+    {
+        [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
+        $product = Product::query()->create($this->productData($firstUnit, 'DAISY-MATERIAL-DP', 'Produk DP Material'));
+        $session = $this->userSession($user, $firstUnit);
+        $dpDate = now()->copy()->startOfDay()->subDay()->setTime(10, 0);
+        $settlementDate = $dpDate->copy()->addDay()->setTime(11, 0);
+
+        $this->travelTo($dpDate);
+        $this->withSession($session)
+            ->get(route('preorders.create', ['pickup_date' => now()->toDateString()]))
+            ->assertOk()
+            ->assertSee('name="material_talangan"', false);
+        $this->withSession($session)->post(route('preorders.store'), [
+            'order_type' => 'product',
+            'customer_mode' => 'new',
+            'pickup_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer DP Material',
+            'customer_phone' => '08123456789',
+            'customer_address' => 'Alamat customer',
+            'items' => [['product_id' => $product->id, 'quantity' => 5]],
+            'material_talangan' => 300,
+            'down_payment' => 400,
+            'down_payment_method' => 'transfer',
+        ])->assertRedirect();
+
+        $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(100.0, $order->balance_due);
+
+        $this->travelTo($settlementDate);
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'ready',
+        ]);
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'completed',
+            'payment_method' => 'cash',
+            'amount_received' => 100,
+        ])->assertRedirect();
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('500.00', $sale->total);
+        $this->assertSame('300.00', $sale->material_talangan);
+        $this->assertSame(500.0, (float) $order->fresh()->amount_paid);
+        $this->assertSame(0.0, $order->fresh()->balance_due);
+
+        $this->withSession($session)
+            ->get(route('reports.sales', ['period' => 'daily', 'date' => $dpDate->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('salesTotal', 100.0);
+        $this->withSession($session)
+            ->get(route('reports.sales', ['period' => 'daily', 'date' => $settlementDate->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('salesTotal', 100.0);
+        $this->withSession($session)
+            ->get(route('pos.receipt', $sale))
+            ->assertOk()
+            ->assertSee('TOTAL NOTA')
+            ->assertSee('Rp 500')
+            ->assertDontSee('Material talangan')
+            ->assertSee('DP')
+            ->assertSee('Pelunasan')
+            ->assertSee('Rp 500');
+        foreach (['reports.transactions', 'reports.financial', 'reports.cashiers', 'reports.customers'] as $routeName) {
+            $this->withSession($session)
+                ->get(route($routeName, ['period' => 'daily', 'date' => $settlementDate->toDateString()]))
+                ->assertOk();
+        }
+
+        $this->travelBack();
     }
 
     public function test_product_recipe_creation_calculates_hpp_and_stock_purchase_refreshes_it(): void

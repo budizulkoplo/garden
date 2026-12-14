@@ -50,7 +50,7 @@ class RolePermissionSeeder extends Seeder
                 'stock-opnames.view',
                 'reports.view',
                 'garden.dashboard', 'garden.reports', 'garden.reports.sales', 'garden.reports.inventory', 'garden.reports.purchases',
-                'garden.products', 'garden.customers', 'garden.ingredients', 'garden.purchases', 'garden.inventory', 'garden.stock-opnames',
+                'garden.products', 'garden.customers', 'garden.ingredients', 'garden.purchases', 'garden.inventory', 'garden.stock-opnames', 'garden.expenses',
                 'settings.view',
             ],
             'cashier' => [
@@ -60,7 +60,7 @@ class RolePermissionSeeder extends Seeder
                 'catering-orders.view',
                 'restaurant-orders.view',
                 'dining-tables.view',
-                'garden.dashboard', 'garden.pos', 'garden.preorders', 'garden.products', 'garden.customers',
+                'garden.dashboard', 'garden.pos', 'garden.preorders', 'garden.products', 'garden.customers', 'garden.purchases', 'garden.expenses',
             ],
             'kitchen' => [
                 'dashboard.view',

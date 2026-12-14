@@ -136,7 +136,7 @@
                             </section>
                             <div class="pos-order-summary">
                                 <div class="pos-total-row">
-                                    <span id="posTotalLabel">Total pembayaran</span>
+                                    <span id="posTotalLabel">Total nota</span>
                                     <strong id="posTotal">Rp 0</strong>
                                 </div>
                                 <div class="pos-submit-panel">
@@ -173,6 +173,10 @@
                                     <label for="discount" id="discountValueLabel" class="sr-only">Diskon (Rp)</label>
                                     <input name="discount" id="discount" type="number" min="0" step="0.01" value="0" class="form-control m-t-xs" placeholder="Jumlah diskon">
                                 </div>
+                                <div class="col-md-6 form-group">
+                                    <label for="materialTalangan">Material talangan (Rp)</label>
+                                    <input name="material_talangan" id="materialTalangan" type="number" min="0" step="0.01" value="0" class="form-control">
+                                </div>
                                 <div class="col-md-6 form-group" id="cashReceivedGroup">
                                     <label for="amountReceived">Uang diterima (Rp)</label>
                                     <input name="amount_received" id="amountReceived" type="number" min="0" step="0.01" value="0" class="form-control">
@@ -207,7 +211,7 @@
                                     <strong><i class="fa fa-file-text-o"></i> {{ $pickupOrder->order_number }}</strong><span><i class="fa fa-user"></i> {{ $pickupOrder->customer_name }} - <i class="fa fa-clock-o"></i> {{ $pickupOrder->pickup_at->format('d/m/Y H:i') }}</span><small><i class="fa fa-cubes"></i> {{ $pickupOrder->order_type === 'custom' && $pickupOrder->customItems->isNotEmpty() ? $pickupOrder->customItems->map(fn($item) => $item->name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') : ($pickupOrder->items->map(fn($item) => $item->product_name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') ?: $pickupOrder->title) }} - <i class="fa fa-credit-card"></i> Sisa Rp {{ number_format((float)$pickupOrder->balance_due,0,',','.') }}</small>
                                 </button>
                             @empty
-                                <p class="text-muted" id="pickupOrderEmpty">Tidak ada pre-order siap diambil yang menunggu pelunasan.</p>
+                                <p class="text-muted" id="pickupOrderEmpty">Tidak ada pre-order siap diambil.</p>
                             @endforelse
                         </div>
                         <p class="text-muted" id="pickupNoMatch" hidden>Tidak ada pre-order yang cocok.</p>
@@ -979,6 +983,7 @@
             const discountInput = document.getElementById('discount');
             const discountType = document.getElementById('discountType');
             const discountValueLabel = document.getElementById('discountValueLabel');
+            const materialTalanganInput = document.getElementById('materialTalangan');
             const receivedInput = document.getElementById('amountReceived');
             const receivedGroup = document.getElementById('cashReceivedGroup');
             const paymentMethod = document.getElementById('paymentMethod');
@@ -990,6 +995,7 @@
             const newCustomerAddress = document.getElementById('posNewCustomerAddress');
             const customItems = new Map();
             let customItemId = 0;
+            let currentInvoiceTotal = 0;
             const formatMoney = (value) => 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value || 0);
             const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
 
@@ -1201,13 +1207,15 @@
                     ? subtotal * Math.min(discountValue, 100) / 100
                     : Math.min(discountValue, subtotal);
                 const total = Math.max(Math.round((subtotal - discount) * 100) / 100, 0);
+                currentInvoiceTotal = total;
                 discountInput.max = discountType.value === 'percent' ? '100' : subtotal.toFixed(2);
-                totalTitle.textContent = 'Total pembayaran';
+                const payableTotal = total;
+                totalTitle.textContent = 'Total nota';
                 totalLabel.textContent = formatMoney(total);
                 submitButton.disabled = cart.size === 0;
-                receivedInput.min = total.toFixed(2);
+                receivedInput.min = payableTotal.toFixed(2);
                 if (paymentMethod.value !== 'cash') {
-                    receivedInput.value = total.toFixed(2);
+                    receivedInput.value = payableTotal.toFixed(2);
                 }
                 updateReceivedValidity();
             }
@@ -1342,6 +1350,7 @@
                 });
             });
             discountInput.addEventListener('input', renderCart);
+            materialTalanganInput.addEventListener('input', renderCart);
             discountType.addEventListener('change', updateDiscountMode);
             receivedInput.addEventListener('input', updateReceivedValidity);
             paymentMethod.addEventListener('change', () => {
@@ -1357,6 +1366,11 @@
                 if (cart.size === 0 || (customerModeInput.value === 'existing' && !customerIdInput.value)) {
                     event.preventDefault();
                     if (cart.size > 0 && window.toastr) window.toastr.error('Pilih customer yang akan ditautkan ke transaksi.');
+                    return;
+                }
+                if (Number(materialTalanganInput.value || 0) > currentInvoiceTotal) {
+                    event.preventDefault();
+                    if (window.toastr) window.toastr.error('Material talangan tidak boleh melebihi total nota.');
                     return;
                 }
 

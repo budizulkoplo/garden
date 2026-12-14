@@ -63,6 +63,8 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::post('/belanja-stok', [ModuleController::class, 'storePurchase'])->name('purchases.store');
     Route::get('/hutang', [ModuleController::class, 'purchaseDebts'])->name('purchases.debts');
     Route::post('/hutang/{purchase}/pelunasan', [ModuleController::class, 'payPurchaseDebt'])->name('purchases.debts.pay');
+    Route::get('/pengeluaran', [ModuleController::class, 'expenses'])->name('expenses.index');
+    Route::post('/pengeluaran', [ModuleController::class, 'storeExpense'])->name('expenses.store');
     Route::get('/mutasi-stok', [ModuleController::class, 'stockMovements'])->name('inventory.movements');
     Route::post('/mutasi-stok', [ModuleController::class, 'storeStockMovement'])->name('inventory.movements.store');
     Route::get('/stok-opname', [ModuleController::class, 'stockOpnames'])->name('stock-opnames.index');

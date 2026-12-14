@@ -139,7 +139,7 @@
         <section class="receipt-total">
             <div class="receipt-total-row"><span>Subtotal</span><span>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</span></div>
             <div class="receipt-total-row"><span>{{ $discountLabel }}</span><span>- Rp {{ number_format((float) $order->discount, 0, ',', '.') }}</span></div>
-            <div class="receipt-total-row grand"><span>TOTAL</span><span>Rp {{ number_format((float) $order->total, 0, ',', '.') }}</span></div>
+            <div class="receipt-total-row grand"><span>TOTAL NOTA</span><span>Rp {{ number_format((float) $order->total, 0, ',', '.') }}</span></div>
             <div class="receipt-total-row"><span>Total dibayar</span><span>Rp {{ number_format((float) $order->amount_paid, 0, ',', '.') }}</span></div>
             <div class="receipt-total-row"><strong>Sisa pembayaran</strong><strong>Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</strong></div>
         </section>

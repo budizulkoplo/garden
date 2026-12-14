@@ -11,6 +11,7 @@ use App\Models\IngredientPurchaseItem;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\MenuItem;
+use App\Models\OperationalExpense;
 use App\Models\Product;
 use App\Models\RestaurantProfile;
 use App\Models\StockOpname;
@@ -366,6 +367,48 @@ class ModuleController extends Controller
             'debts' => $debts,
             'debtTotal' => $debts->sum(fn (IngredientPurchase $purchase) => (float) $purchase->total - (float) $purchase->paid_amount),
         ]);
+    }
+
+    public function expenses(): View
+    {
+        return view('modules.operational-expenses', [
+            'pageTitle' => 'Pengeluaran Operasional',
+            'expenses' => OperationalExpense::query()
+                ->with('creator')
+                ->orderByDesc('expense_date')
+                ->orderByDesc('id')
+                ->limit(100)
+                ->get(),
+            'monthExpenseTotal' => OperationalExpense::query()
+                ->whereDate('expense_date', '>=', now()->startOfMonth()->toDateString())
+                ->whereDate('expense_date', '<=', now()->endOfMonth()->toDateString())
+                ->sum('amount'),
+        ]);
+    }
+
+    public function storeExpense(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'expense_date' => ['required', 'date'],
+            'category' => ['required', 'string', 'max:100'],
+            'description' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
+            'payment_method' => ['required', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        OperationalExpense::query()->create([
+            'company_unit_id' => (int) $request->session()->get('company_unit_id'),
+            'expense_date' => $validated['expense_date'],
+            'category' => trim($validated['category']),
+            'description' => trim($validated['description']),
+            'amount' => round((float) $validated['amount'], 2),
+            'payment_method' => $validated['payment_method'],
+            'notes' => $validated['notes'] ?? null,
+            'created_by' => (int) $request->session()->get('user_id'),
+        ]);
+
+        return redirect()->route('expenses.index')->with('success', 'Pengeluaran operasional berhasil dicatat.');
     }
 
     public function storePurchase(Request $request): RedirectResponse

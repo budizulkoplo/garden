@@ -8,7 +8,9 @@ use App\Models\EmployeeWorkSchedule;
 use App\Models\Ingredient;
 use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
+use App\Models\OperationalExpense;
 use App\Models\PosPreOrder;
+use App\Models\PosPreOrderPayment;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Models\Product;
@@ -26,10 +28,9 @@ class ReportController extends Controller
     public function sales(Request $request): View
     {
         $range = $this->periodRange($request);
-        $sales = $this->paidSales($range);
-        $saleRows = (clone $sales)->get(['id', 'sale_date', 'subtotal', 'discount', 'total']);
+        $revenue = $this->revenueData($range);
         $items = PosSaleItem::query()
-            ->with('product.category')
+            ->with(['product.category', 'sale'])
             ->whereHas('sale', fn (Builder $query) => $this->applyRange($query->where('status', 'paid'), $range))
             ->get();
 
@@ -41,7 +42,7 @@ class ReportController extends Controller
                 default => 'Tanpa Kategori',
             },
             'quantity' => $productItems->sum(fn (PosSaleItem $item) => (float) $item->quantity),
-            'sales' => $productItems->sum(fn (PosSaleItem $item) => (float) $item->subtotal),
+            'sales' => $productItems->sum(fn (PosSaleItem $item) => $this->recognizedItemSales($item)),
             'cost' => $productItems->sum(fn (PosSaleItem $item) => (float) $item->quantity * (float) $item->unit_cost),
         ])->sortByDesc('quantity')->values();
 
@@ -58,24 +59,41 @@ class ReportController extends Controller
         })->map(fn ($categoryItems, $name) => [
             'name' => $name,
             'quantity' => $categoryItems->sum(fn (PosSaleItem $item) => (float) $item->quantity),
-            'sales' => $categoryItems->sum(fn (PosSaleItem $item) => (float) $item->subtotal),
+            'sales' => $categoryItems->sum(fn (PosSaleItem $item) => $this->recognizedItemSales($item)),
         ])->sortByDesc('sales')->values();
 
-        $dailyRows = $saleRows->groupBy(fn (PosSale $sale) => $sale->sale_date->toDateString())
-            ->map(fn ($dailySales, $date) => [
+        $dailyTotals = [];
+        foreach ($revenue['directSales']->groupBy(fn (PosSale $sale) => $sale->sale_date->toDateString()) as $date => $dailySales) {
+            $dailyTotals[$date] = [
                 'date' => $date,
                 'transactions' => $dailySales->count(),
-                'gross_sales' => $dailySales->sum(fn (PosSale $sale) => (float) $sale->subtotal),
+                'gross_sales' => $dailySales->sum(fn (PosSale $sale) => (float) $sale->subtotal - (float) $sale->material_talangan),
                 'discount' => $dailySales->sum(fn (PosSale $sale) => (float) $sale->discount),
-                'sales' => $dailySales->sum(fn (PosSale $sale) => (float) $sale->total),
-            ])->sortBy('date')->values();
+                'sales' => $dailySales->sum(fn (PosSale $sale) => (float) $sale->total - (float) $sale->material_talangan),
+            ];
+        }
+        foreach ($revenue['payments']->groupBy(fn (PosPreOrderPayment $payment) => $payment->paid_at->toDateString()) as $date => $dailyPayments) {
+            $day = $dailyTotals[$date] ?? [
+                'date' => $date,
+                'transactions' => 0,
+                'gross_sales' => 0,
+                'discount' => 0,
+                'sales' => 0,
+            ];
+            $day['transactions'] += $dailyPayments->count();
+            $day['sales'] += $dailyPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_revenue);
+            $day['discount'] += $dailyPayments->sum(fn (PosPreOrderPayment $payment) => $this->paymentDiscountShare($payment));
+            $day['gross_sales'] += $dailyPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_revenue + $this->paymentDiscountShare($payment));
+            $dailyTotals[$date] = $day;
+        }
+        $dailyRows = collect($dailyTotals)->sortBy('date')->values();
 
         return view('modules.pos-reports', [
             'pageTitle' => 'Laporan Penjualan',
-            'salesCount' => $saleRows->count(),
-            'grossSales' => $saleRows->sum(fn (PosSale $sale) => (float) $sale->subtotal),
-            'salesDiscount' => $saleRows->sum(fn (PosSale $sale) => (float) $sale->discount),
-            'salesTotal' => $saleRows->sum(fn (PosSale $sale) => (float) $sale->total),
+            'salesCount' => $revenue['directSales']->count() + $revenue['payments']->count(),
+            'grossSales' => $revenue['grossSales'],
+            'salesDiscount' => $revenue['discount'],
+            'salesTotal' => $revenue['salesTotal'],
             'productRows' => $productRows,
             'categoryRows' => $categoryRows,
             'dailyRows' => $dailyRows,
@@ -87,23 +105,33 @@ class ReportController extends Controller
     {
         $range = $this->periodRange($request);
         $sales = $this->allSales($range);
-        $saleRows = (clone $sales)->get(['id', 'payment_method', 'status', 'total', 'amount_received', 'change_amount']);
-        $paymentRows = $saleRows->groupBy('payment_method')->map(fn ($methodSales, $method) => [
+        $revenue = $this->revenueData($range);
+        $paymentSummaryRows = $revenue['directSales']->map(fn (PosSale $sale) => [
+            'method' => $sale->payment_method,
+            'total' => max((float) $sale->total - (float) $sale->material_talangan, 0),
+        ])->concat($revenue['payments']->map(fn (PosPreOrderPayment $payment) => [
+            'method' => $payment->payment_method,
+            'total' => $payment->recognized_revenue,
+        ]));
+        $paymentRows = $paymentSummaryRows->groupBy('method')->map(fn ($methodSales, $method) => [
             'method' => $method,
             'label' => $this->paymentMethodLabel((string) $method),
             'count' => $methodSales->count(),
-            'total' => $methodSales->sum(fn (PosSale $sale) => (float) $sale->total),
+            'total' => $methodSales->sum('total'),
         ])->sortByDesc('total')->values();
-        $paidRows = $saleRows->where('status', 'paid');
-        $cashRows = $paidRows->where('payment_method', 'cash');
+        $directCashSales = $revenue['directSales']->where('payment_method', 'cash');
+        $preOrderCashPayments = $revenue['payments']->where('payment_method', 'cash');
+        $directTransactionsCount = (clone $sales)->whereDoesntHave('preOrder')->count();
 
         return view('modules.transaction-report', [
             'pageTitle' => 'Laporan Transaksi',
-            'transactionCount' => $saleRows->count(),
-            'salesTotal' => $paidRows->sum(fn (PosSale $sale) => (float) $sale->total),
-            'cashReceived' => $cashRows->sum(fn (PosSale $sale) => (float) $sale->amount_received),
-            'cashChange' => $cashRows->sum(fn (PosSale $sale) => (float) $sale->change_amount),
+            'transactionCount' => $directTransactionsCount + $revenue['payments']->count(),
+            'salesTotal' => $revenue['salesTotal'],
+            'cashReceived' => $directCashSales->sum(fn (PosSale $sale) => (float) $sale->amount_received)
+                + $preOrderCashPayments->sum(fn (PosPreOrderPayment $payment) => (float) $payment->amount),
+            'cashChange' => $directCashSales->sum(fn (PosSale $sale) => (float) $sale->change_amount),
             'paymentRows' => $paymentRows,
+            'preOrderPayments' => $revenue['payments'],
             'transactions' => (clone $sales)->with(['customer', 'cashier', 'audits.user'])->latest('sale_date')->paginate(30)->withQueryString(),
             ...$this->filterViewData($range),
         ]);
@@ -187,21 +215,25 @@ class ReportController extends Controller
     public function financial(Request $request): View
     {
         $range = $this->periodRange($request);
-        $sales = $this->paidSales($range);
+        $revenue = $this->revenueData($range);
         $costOfGoodsSold = (float) PosSaleItem::query()
             ->whereHas('sale', fn (Builder $query) => $this->applyRange($query->where('status', 'paid'), $range))
             ->sum(DB::raw('quantity * unit_cost'));
-        $grossSales = (float) (clone $sales)->sum('subtotal');
-        $discount = (float) (clone $sales)->sum('discount');
-        $netSales = (float) (clone $sales)->sum('total');
+        $operationalExpenses = (float) OperationalExpense::query()
+            ->whereDate('expense_date', '>=', $range['from'])
+            ->whereDate('expense_date', '<=', $range['to'])
+            ->sum('amount');
+        $grossProfit = $revenue['salesTotal'] - $costOfGoodsSold;
 
         return view('modules.financial-report', [
             'pageTitle' => 'Laporan Keuangan',
-            'grossSales' => $grossSales,
-            'discount' => $discount,
-            'netSales' => $netSales,
+            'grossSales' => $revenue['grossSales'],
+            'discount' => $revenue['discount'],
+            'netSales' => $revenue['salesTotal'],
             'costOfGoodsSold' => $costOfGoodsSold,
-            'grossProfit' => $netSales - $costOfGoodsSold,
+            'grossProfit' => $grossProfit,
+            'operationalExpenses' => $operationalExpenses,
+            'netProfit' => $grossProfit - $operationalExpenses,
             ...$this->filterViewData($range),
         ]);
     }
@@ -209,20 +241,56 @@ class ReportController extends Controller
     public function cashiers(Request $request): View
     {
         $range = $this->periodRange($request);
-        $sales = $this->paidSales($range)->with('cashier')->get();
-        $saleRows = $sales->groupBy('cashier_id')->map(function ($cashierSales) {
-            $cashSales = $cashierSales->where('payment_method', 'cash');
-
-            return [
-                'cashier' => $cashierSales->first()->cashier?->name ?? 'Kasir tidak diketahui',
-                'count' => $cashierSales->count(),
-                'gross_sales' => $cashierSales->sum(fn (PosSale $sale) => (float) $sale->subtotal),
-                'discount' => $cashierSales->sum(fn (PosSale $sale) => (float) $sale->discount),
-                'sales' => $cashierSales->sum(fn (PosSale $sale) => (float) $sale->total),
-                'cash_received' => $cashSales->sum(fn (PosSale $sale) => (float) $sale->amount_received),
-                'cash_change' => $cashSales->sum(fn (PosSale $sale) => (float) $sale->change_amount),
+        $directSales = $this->paidSales($range)
+            ->whereDoesntHave('preOrder')
+            ->with('cashier')
+            ->get();
+        $preOrderPayments = PosPreOrderPayment::query()
+            ->with(['user', 'preOrder.payments'])
+            ->whereBetween('paid_at', [$range['start'], $range['end']])
+            ->get();
+        $cashierRows = [];
+        foreach ($directSales as $sale) {
+            $id = (int) ($sale->cashier_id ?? 0);
+            $cashierRows[$id] ??= [
+                'cashier' => $sale->cashier?->name ?? 'Kasir tidak diketahui',
+                'count' => 0,
+                'gross_sales' => 0,
+                'discount' => 0,
+                'sales' => 0,
+                'cash_received' => 0,
+                'cash_change' => 0,
             ];
-        })->sortByDesc('sales')->values();
+            $cashierRows[$id]['count']++;
+            $cashierRows[$id]['gross_sales'] += max((float) $sale->subtotal - (float) $sale->material_talangan, 0);
+            $cashierRows[$id]['discount'] += (float) $sale->discount;
+            $cashierRows[$id]['sales'] += max((float) $sale->total - (float) $sale->material_talangan, 0);
+            if ($sale->payment_method === 'cash') {
+                $cashierRows[$id]['cash_received'] += (float) $sale->amount_received;
+                $cashierRows[$id]['cash_change'] += (float) $sale->change_amount;
+            }
+        }
+        foreach ($preOrderPayments as $payment) {
+            $id = (int) ($payment->user_id ?? 0);
+            $cashierRows[$id] ??= [
+                'cashier' => $payment->user?->name ?? 'Kasir tidak diketahui',
+                'count' => 0,
+                'gross_sales' => 0,
+                'discount' => 0,
+                'sales' => 0,
+                'cash_received' => 0,
+                'cash_change' => 0,
+            ];
+            $discountShare = $this->paymentDiscountShare($payment);
+            $cashierRows[$id]['count']++;
+            $cashierRows[$id]['gross_sales'] += $payment->recognized_revenue + $discountShare;
+            $cashierRows[$id]['discount'] += $discountShare;
+            $cashierRows[$id]['sales'] += $payment->recognized_revenue;
+            if ($payment->payment_method === 'cash') {
+                $cashierRows[$id]['cash_received'] += (float) $payment->amount;
+            }
+        }
+        $cashierRows = collect($cashierRows)->sortByDesc('sales')->values();
 
         $employees = Employee::query()
             ->whereHas('user', fn (Builder $query) => $query->where('company_unit_id', (int) session('company_unit_id')))
@@ -258,10 +326,10 @@ class ReportController extends Controller
 
         return view('modules.cashier-report', [
             'pageTitle' => 'Laporan Karyawan & Kasir',
-            'cashierRows' => $saleRows,
+            'cashierRows' => $cashierRows,
             'workRows' => $workRows,
-            'salesTotal' => $saleRows->sum('sales'),
-            'transactionCount' => $saleRows->sum('count'),
+            'salesTotal' => $cashierRows->sum('sales'),
+            'transactionCount' => $cashierRows->sum('count'),
             ...$this->filterViewData($range),
         ]);
     }
@@ -269,13 +337,47 @@ class ReportController extends Controller
     public function customers(Request $request): View
     {
         $range = $this->periodRange($request);
-        $sales = $this->paidSales($range)->with('customer')->whereNotNull('customer_id')->get();
-        $customerRows = $sales->groupBy('customer_id')->map(fn ($customerSales) => [
-            'name' => $customerSales->first()->customer?->name ?? 'Customer dihapus',
-            'transactions' => $customerSales->count(),
-            'total' => $customerSales->sum(fn (PosSale $sale) => (float) $sale->total),
-            'last_sale' => $customerSales->max('sale_date'),
-        ])->sortByDesc('total')->values();
+        $directSales = $this->paidSales($range)
+            ->whereDoesntHave('preOrder')
+            ->with('customer')
+            ->whereNotNull('customer_id')
+            ->get();
+        $preOrderPayments = PosPreOrderPayment::query()
+            ->with(['preOrder.customer', 'preOrder.payments'])
+            ->whereHas('preOrder', fn (Builder $query) => $query->whereNotNull('customer_id'))
+            ->whereBetween('paid_at', [$range['start'], $range['end']])
+            ->get();
+        $customerRows = [];
+        foreach ($directSales as $sale) {
+            $id = (int) $sale->customer_id;
+            $customerRows[$id] ??= [
+                'name' => $sale->customer?->name ?? 'Customer dihapus',
+                'transactions' => 0,
+                'total' => 0,
+                'last_sale' => null,
+            ];
+            $customerRows[$id]['transactions']++;
+            $customerRows[$id]['total'] += max((float) $sale->total - (float) $sale->material_talangan, 0);
+            if (! $customerRows[$id]['last_sale'] || $sale->sale_date->greaterThan($customerRows[$id]['last_sale'])) {
+                $customerRows[$id]['last_sale'] = $sale->sale_date;
+            }
+        }
+        foreach ($preOrderPayments as $payment) {
+            $customer = $payment->preOrder?->customer;
+            $id = (int) ($payment->preOrder?->customer_id ?? 0);
+            $customerRows[$id] ??= [
+                'name' => $customer?->name ?? 'Customer dihapus',
+                'transactions' => 0,
+                'total' => 0,
+                'last_sale' => null,
+            ];
+            $customerRows[$id]['transactions']++;
+            $customerRows[$id]['total'] += $payment->recognized_revenue;
+            if (! $customerRows[$id]['last_sale'] || $payment->paid_at->greaterThan($customerRows[$id]['last_sale'])) {
+                $customerRows[$id]['last_sale'] = $payment->paid_at;
+            }
+        }
+        $customerRows = collect($customerRows)->sortByDesc('total')->values();
         $receivables = PosPreOrder::query()
             ->with('customer')
             ->whereNotIn('status', ['completed', 'cancelled'])
@@ -331,6 +433,49 @@ class ReportController extends Controller
     private function paidSales(array $range): Builder
     {
         return $this->applyRange(PosSale::query()->where('status', 'paid'), $range);
+    }
+
+    private function revenueData(array $range): array
+    {
+        $directSales = $this->paidSales($range)
+            ->whereDoesntHave('preOrder')
+            ->get(['id', 'sale_date', 'subtotal', 'discount', 'total', 'material_talangan', 'amount_received', 'change_amount', 'payment_method']);
+        $payments = PosPreOrderPayment::query()
+            ->with('preOrder.payments')
+            ->whereBetween('paid_at', [$range['start'], $range['end']])
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get();
+
+        $paymentRevenue = $payments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_revenue);
+        $paymentDiscount = $payments->sum(fn (PosPreOrderPayment $payment) => $this->paymentDiscountShare($payment));
+
+        return [
+            'directSales' => $directSales,
+            'payments' => $payments,
+            'grossSales' => $directSales->sum(fn (PosSale $sale) => max((float) $sale->subtotal - (float) $sale->material_talangan, 0))
+                + $paymentRevenue + $paymentDiscount,
+            'discount' => $directSales->sum(fn (PosSale $sale) => (float) $sale->discount) + $paymentDiscount,
+            'salesTotal' => $directSales->sum(fn (PosSale $sale) => max((float) $sale->total - (float) $sale->material_talangan, 0))
+                + $paymentRevenue,
+        ];
+    }
+
+    private function paymentDiscountShare(PosPreOrderPayment $payment): float
+    {
+        return $payment->recognized_discount_share;
+    }
+
+    private function recognizedItemSales(PosSaleItem $item): float
+    {
+        $sale = $item->sale;
+        if (! $sale || (float) $sale->subtotal <= 0) {
+            return 0;
+        }
+
+        $recognizedTotal = max((float) $sale->total - (float) $sale->material_talangan, 0);
+
+        return (float) $item->subtotal * $recognizedTotal / (float) $sale->subtotal;
     }
 
     private function allSales(array $range): Builder

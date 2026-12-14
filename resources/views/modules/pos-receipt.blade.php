@@ -80,7 +80,7 @@
         <section class="receipt-total">
             <div class="receipt-total-row"><span>Subtotal</span><span>Rp {{ number_format((float) $sale->subtotal, 0, ',', '.') }}</span></div>
             <div class="receipt-total-row"><span>Diskon{{ $sale->discount_type === 'percent' && $sale->discount_value !== null ? ' (' . rtrim(rtrim(number_format((float) $sale->discount_value, 2, ',', '.'), '0'), ',') . '%)' : '' }}</span><span>- Rp {{ number_format((float) $sale->discount, 0, ',', '.') }}</span></div>
-            <div class="receipt-total-row grand"><span>TOTAL</span><span>Rp {{ number_format((float) $sale->total, 0, ',', '.') }}</span></div>
+            <div class="receipt-total-row grand"><span>TOTAL NOTA</span><span>Rp {{ number_format((float) $sale->total, 0, ',', '.') }}</span></div>
             @if ($preOrder)
                 @foreach ($preOrder->payments as $payment)
                     <div class="receipt-total-row"><span>{{ $payment->payment_type === 'dp' ? 'DP' : ($payment->payment_type === 'settlement' ? 'Pelunasan' : 'Pembayaran') }} ({{ strtoupper($payment->payment_method) }})</span><span>Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</span></div>

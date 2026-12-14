@@ -140,6 +140,7 @@ class PosPreOrderController extends Controller
             'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', 'in:cash,transfer,card,qris,ewallet'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -280,9 +281,15 @@ class PosPreOrderController extends Controller
             }
 
             $total = round($subtotal - $discount, 2);
-            if ($downPayment >= $total && $downPayment > 0) {
+            $materialTalangan = (float) ($validated['material_talangan'] ?? 0);
+            if ($materialTalangan > $total) {
                 throw ValidationException::withMessages([
-                    'down_payment' => 'Uang muka harus lebih kecil dari total pre-order.',
+                    'material_talangan' => 'Material talangan tidak boleh melebihi total pre-order.',
+                ]);
+            }
+            if ($downPayment > $total) {
+                throw ValidationException::withMessages([
+                    'down_payment' => 'DP tidak boleh melebihi total pre-order.',
                 ]);
             }
 
@@ -303,8 +310,9 @@ class PosPreOrderController extends Controller
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'total' => $total,
+                'material_talangan' => $materialTalangan,
                 'amount_paid' => $downPayment,
-                'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
+                'payment_status' => $downPayment >= $total && $total > 0 ? 'paid' : ($downPayment > 0 ? 'dp' : 'unpaid'),
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => (int) $request->session()->get('user_id'),
             ]);
@@ -397,6 +405,7 @@ class PosPreOrderController extends Controller
             'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'down_payment_method' => ['nullable', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -434,9 +443,13 @@ class PosPreOrderController extends Controller
             throw ValidationException::withMessages(['discount' => 'Diskon harus lebih kecil dari estimasi harga.']);
         }
         $total = round($subtotal - $discount, 2);
+        $materialTalangan = (float) ($validated['material_talangan'] ?? 0);
+        if ($materialTalangan > $total) {
+            throw ValidationException::withMessages(['material_talangan' => 'Material talangan tidak boleh melebihi total pre-order.']);
+        }
         $downPayment = (float) ($validated['down_payment'] ?? 0);
-        if ($downPayment >= $total && $downPayment > 0) {
-            throw ValidationException::withMessages(['down_payment' => 'DP harus lebih kecil dari total pre-order.']);
+        if ($downPayment > $total) {
+            throw ValidationException::withMessages(['down_payment' => 'DP tidak boleh melebihi total pre-order.']);
         }
         if ($downPayment > 0 && empty($validated['down_payment_method'])) {
             throw ValidationException::withMessages(['down_payment_method' => 'Pilih metode pembayaran DP.']);
@@ -444,7 +457,7 @@ class PosPreOrderController extends Controller
 
         $pickupAt = Carbon::parse($validated['pickup_at']);
         $orderId = null;
-        DB::transaction(function () use ($validated, $customItems, $request, $unitId, $pickupAt, $subtotal, $discount, $discountType, $discountValue, $total, $downPayment, &$orderId): void {
+        DB::transaction(function () use ($validated, $customItems, $request, $unitId, $pickupAt, $subtotal, $discount, $discountType, $discountValue, $total, $materialTalangan, $downPayment, &$orderId): void {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
             $customer = $validated['customer_mode'] === 'existing'
                 ? Customer::query()->where('is_active', true)->findOrFail((int) $validated['customer_id'])
@@ -473,8 +486,9 @@ class PosPreOrderController extends Controller
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'total' => $total,
+                'material_talangan' => $materialTalangan,
                 'amount_paid' => $downPayment,
-                'payment_status' => $downPayment > 0 ? 'dp' : 'unpaid',
+                'payment_status' => $downPayment >= $total && $total > 0 ? 'paid' : ($downPayment > 0 ? 'dp' : 'unpaid'),
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => (int) $request->session()->get('user_id'),
             ]);
@@ -595,6 +609,7 @@ class PosPreOrderController extends Controller
             'pickup_at' => ['required', 'date'],
             'discount_type' => ['required', Rule::in(['amount', 'percent'])],
             'discount' => ['required', 'numeric', 'min:0'],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
         if ($preOrder->order_type === 'custom') {
@@ -648,6 +663,7 @@ class PosPreOrderController extends Controller
                 'discount' => (float) $order->discount,
                 'discount_type' => $order->discount_type ?? 'amount',
                 'discount_value' => $order->discount_value !== null ? (float) $order->discount_value : (float) $order->discount,
+                'material_talangan' => (float) $order->material_talangan,
                 'notes' => (string) ($order->notes ?: '(kosong)'),
                 'title' => (string) ($order->title ?? ''),
                 'description' => (string) ($order->description ?? ''),
@@ -705,7 +721,9 @@ class PosPreOrderController extends Controller
             $discount = $discountType === 'percent' ? round($subtotal * $discountValue / 100, 2) : $discountValue;
             if ($discount >= $subtotal) throw ValidationException::withMessages(['discount' => 'Diskon harus lebih kecil dari subtotal.']);
             $total = round($subtotal - $discount, 2);
-            if ($total <= (float) $order->amount_paid) throw ValidationException::withMessages(['discount' => 'Total baru harus lebih besar dari DP yang sudah dibayarkan.']);
+            $materialTalangan = (float) ($validated['material_talangan'] ?? 0);
+            if ($materialTalangan > $total) throw ValidationException::withMessages(['material_talangan' => 'Material talangan tidak boleh melebihi total pre-order.']);
+            if ($total < (float) $order->amount_paid) throw ValidationException::withMessages(['discount' => 'Total baru tidak boleh kurang dari jumlah yang sudah dibayarkan.']);
 
             foreach (array_unique(array_merge(array_keys($oldProductNet->all()), array_keys($desiredProductUsage))) as $id) {
                 $oldNet = (float) ($oldProductNet[$id] ?? 0);
@@ -744,12 +762,14 @@ class PosPreOrderController extends Controller
                 $customerId = null;
             }
             $customSummary = $order->order_type === 'custom' ? $customItems[0] : null;
+            $amountPaid = (float) $order->amount_paid;
             $order->update([
                 'customer_id' => $customerId,
                 'customer_name' => $validated['customer_name'], 'customer_phone' => $validated['customer_phone'] ?? null,
                 'pickup_at' => Carbon::parse($validated['pickup_at']), 'subtotal' => $subtotal, 'discount' => $discount,
                 'discount_type' => $discountType, 'discount_value' => $discountValue, 'total' => $total,
-                'payment_status' => (float) $order->amount_paid > 0 ? 'dp' : 'unpaid', 'notes' => $validated['notes'] ?? null,
+                'material_talangan' => $materialTalangan,
+                'payment_status' => $amountPaid >= $total && $total > 0 ? 'paid' : ($amountPaid > 0 ? 'dp' : 'unpaid'), 'notes' => $validated['notes'] ?? null,
                 'title' => $order->order_type === 'custom' ? $this->customOrderTitle($customItems) : $order->title,
                 'description' => $order->order_type === 'custom' ? $customSummary['description'] : $order->description,
                 'specifications' => $order->order_type === 'custom' ? $customSummary['specifications'] : $order->specifications,
@@ -767,6 +787,7 @@ class PosPreOrderController extends Controller
             $change($changes, 'pickup_at', 'Jadwal pengambilan', $before['pickup_at'], Carbon::parse($validated['pickup_at'])->format('d/m/Y H:i'));
             $change($changes, 'subtotal', 'Subtotal', $money($before['subtotal']), $money($subtotal));
             $change($changes, 'total', 'Total', $money($before['total']), $money($total));
+            $change($changes, 'material_talangan', 'Material talangan', $money($before['material_talangan']), $money($materialTalangan));
             $discountLabel = fn ($type, $value, $amount) => $type === 'percent' ? rtrim(rtrim(number_format((float) $value, 2, ',', '.'), '0'), ',') . '% (' . $money($amount) . ')' : $money($amount);
             $change($changes, 'discount', 'Diskon', $discountLabel($before['discount_type'], $before['discount_value'], $before['discount']), $discountLabel($discountType, $discountValue, $discount));
             $change($changes, 'notes', 'Catatan', $before['notes'], (string) (($validated['notes'] ?? '') ?: '(kosong)'));
@@ -911,6 +932,7 @@ class PosPreOrderController extends Controller
                     'discount_type' => $order->discount_type,
                     'discount_value' => $order->discount_value,
                     'total' => $order->total,
+                    'material_talangan' => $order->material_talangan,
                     'amount_received' => $amountReceived + (float) $order->amount_paid,
                     'change_amount' => max($amountReceived - $balanceDue, 0),
                     'payment_method' => $validated['payment_method'],

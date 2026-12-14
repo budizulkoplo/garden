@@ -38,12 +38,13 @@
                             <div class="row pos-edit-checkout">
                                 <div class="col-md-12 form-group"><label for="saleCustomer">Customer</label><select name="customer_id" id="saleCustomer" class="form-control"><option value="">Customer umum</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" @selected((string) old('customer_id', $sale->customer_id) === (string) $customer->id)>{{ $customer->name }}</option>@endforeach</select></div>
                                 <div class="col-md-6 form-group"><label for="saleDiscountType">Jenis diskon</label><select name="discount_type" id="saleDiscountType" class="form-control"><option value="amount" @selected(old('discount_type', $sale->discount_type ?? 'amount') === 'amount')>Nominal (Rp)</option><option value="percent" @selected(old('discount_type', $sale->discount_type ?? 'amount') === 'percent')>Persentase (%)</option></select><label for="saleDiscount" id="saleDiscountLabel" class="m-t-xs">Diskon (Rp)</label><input type="number" name="discount" id="saleDiscount" class="form-control" min="0" step="0.01" value="{{ old('discount', $sale->discount_type === 'percent' ? $sale->discount_value : $sale->discount) }}"></div>
+                                <div class="col-md-6 form-group"><label for="saleMaterialTalangan">Material talangan (Rp)</label><input type="number" name="material_talangan" id="saleMaterialTalangan" class="form-control" min="0" step="0.01" value="{{ old('material_talangan', $sale->material_talangan) }}"></div>
                                 <div class="col-md-6 form-group"><label for="salePaymentMethod">Metode pembayaran</label><select name="payment_method" id="salePaymentMethod" class="form-control">@foreach (['cash' => 'Tunai', 'transfer' => 'Transfer', 'card' => 'Kartu', 'qris' => 'QRIS', 'ewallet' => 'E-wallet'] as $value => $label)<option value="{{ $value }}" @selected(old('payment_method', $sale->payment_method) === $value)>{{ $label }}</option>@endforeach</select></div>
                                 <div class="col-md-6 form-group" id="saleReceivedGroup"><label for="saleAmountReceived">Uang diterima (Rp)</label><input type="number" name="amount_received" id="saleAmountReceived" class="form-control" min="0" step="0.01" value="{{ old('amount_received', $sale->amount_received) }}"></div>
                                 <div class="col-md-6 form-group"><label>Waktu transaksi</label><p class="form-control-static">{{ $sale->sale_date->format('d/m/Y H:i') }}</p></div>
                                 <div class="col-md-12 form-group"><label for="saleNotes">Catatan</label><textarea name="notes" id="saleNotes" class="form-control" rows="2" maxlength="1000">{{ old('notes', $sale->notes) }}</textarea></div>
                             </div>
-                            <div class="pos-total-row"><span>Total pembayaran</span><strong id="saleTotalAmount">Rp 0</strong></div>
+                            <div class="pos-total-row"><span>Total nota</span><strong id="saleTotalAmount">Rp 0</strong></div>
                             <button class="btn btn-primary btn-block btn-lg" type="submit">Simpan perubahan</button>
                         </div>
                     </div>
@@ -68,7 +69,7 @@
             const ingredientData={{ \Illuminate\Support\Js::from($ingredients->map(fn ($i) => ['id'=>(string)$i->id,'name'=>$i->name,'price'=>(float)$i->selling_price,'unit'=>$i->unit,'available'=>(float)$i->stock])->values()) }};
             const cart={{ \Illuminate\Support\Js::from(array_values($initialItems)) }};
             const rows=document.getElementById('cartRows'), form=document.getElementById('editSaleForm');
-            const discountType=document.getElementById('saleDiscountType'), discountInput=document.getElementById('saleDiscount'), amountInput=document.getElementById('saleAmountReceived'), paymentMethod=document.getElementById('salePaymentMethod');
+            const discountType=document.getElementById('saleDiscountType'), discountInput=document.getElementById('saleDiscount'), materialInput=document.getElementById('saleMaterialTalangan'), amountInput=document.getElementById('saleAmountReceived'), paymentMethod=document.getElementById('salePaymentMethod');
             const money=n=>'Rp '+new Intl.NumberFormat('id-ID',{maximumFractionDigits:0}).format(n||0);
             let subtotal=0,total=0;
             function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
@@ -98,10 +99,13 @@
                 document.getElementById('saleSubtotal').textContent=money(subtotal);
                 const pct=discountType.value==='percent', d=Number(discountInput.value||0), discount=pct?subtotal*d/100:d;
                 document.getElementById('saleDiscountLabel').textContent=pct?'Diskon (%)':'Diskon (Rp)'; discountInput.max=pct?'100':subtotal.toFixed(2);
-                total=Math.max(Math.round((subtotal-discount)*100)/100,0); document.getElementById('saleTotalAmount').textContent=money(total);
-                amountInput.min=total.toFixed(2); if(paymentMethod.value!=='cash')amountInput.value=total.toFixed(2);
+                total=Math.max(Math.round((subtotal-discount)*100)/100,0);
+                const materialTalangan=Math.max(Number(materialInput.value||0),0), payableTotal=total;
+                document.getElementById('saleTotalAmount').textContent=money(total);
+                amountInput.min=payableTotal.toFixed(2); if(paymentMethod.value!=='cash')amountInput.value=payableTotal.toFixed(2);
                 document.getElementById('saleReceivedGroup').hidden=paymentMethod.value!=='cash'; amountInput.disabled=paymentMethod.value!=='cash'; amountInput.required=paymentMethod.value==='cash';
-                amountInput.setCustomValidity(paymentMethod.value==='cash'&&Number(amountInput.value||0)<total?`Uang diterima harus minimal ${money(total)}.`:'');
+                amountInput.setCustomValidity(paymentMethod.value==='cash'&&Number(amountInput.value||0)<payableTotal?`Uang diterima harus minimal ${money(payableTotal)}.`:'');
+                materialInput.setCustomValidity(materialTalangan>total?'Material talangan tidak boleh melebihi total transaksi.':'');
                 discountInput.setCustomValidity((pct&&d>100)||discount>subtotal?'Diskon tidak boleh melebihi subtotal.':'');
             }
             rows.addEventListener('input',e=>{const i=Number(e.target.dataset.index);if(!Number.isInteger(i)||!cart[i])return;if(e.target.classList.contains('cart-qty'))cart[i].quantity=e.target.value;else if(e.target.classList.contains('cart-price'))cart[i].unit_price=e.target.value;else return;updateSummary();});
@@ -111,7 +115,7 @@
             document.getElementById('editIngredientPicker').addEventListener('click',e=>{const b=e.target.closest('[data-add-ingredient]');if(b){const item=catalog('ingredient',b.dataset.addIngredient);if(item)addLine('ingredient',item,Number(document.getElementById('editIngredientQuantity').value)||1);}});
             document.getElementById('editIngredientSearch').addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#editIngredientPicker [data-search]').forEach(b=>b.hidden=!b.dataset.search.includes(q));});
             document.getElementById('addCustomItem').addEventListener('click',()=>{const title=document.getElementById('customTitle').value.trim(),quantity=Number(document.getElementById('customQuantity').value),price=Number(document.getElementById('customPrice').value);if(!title||quantity<=0||price<=0){alert('Nama item, jumlah, dan harga harus diisi.');return;}cart.push({type:'custom',custom_title:title,custom_description:document.getElementById('customDescription').value,quantity,unit_price:price});document.getElementById('customTitle').value='';document.getElementById('customDescription').value='';render();});
-            discountType.addEventListener('change',updateSummary);discountInput.addEventListener('input',updateSummary);amountInput.addEventListener('input',updateSummary);paymentMethod.addEventListener('change',updateSummary);
+            discountType.addEventListener('change',updateSummary);discountInput.addEventListener('input',updateSummary);materialInput.addEventListener('input',updateSummary);amountInput.addEventListener('input',updateSummary);paymentMethod.addEventListener('change',updateSummary);
             document.querySelectorAll('input[type=number]').forEach(input=>input.addEventListener('focus',()=>input.select()));
             form.addEventListener('submit',e=>{updateSummary();if(!cart.length){e.preventDefault();alert('Tambahkan minimal satu item transaksi.');return;}if(!form.reportValidity()){e.preventDefault();}});
             renderPickers();render();

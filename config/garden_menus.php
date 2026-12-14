@@ -1,10 +1,13 @@
 <?php
 
 return [
-    ['group' => 'Penjualan', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'garden.dashboard', 'icon' => 'fa-th-large'],
-    ['group' => 'Penjualan', 'label' => 'Kasir POS', 'route' => 'pos.index', 'permission' => 'garden.pos', 'icon' => 'fa-shopping-cart'],
-    ['group' => 'Penjualan', 'label' => 'Riwayat Transaksi', 'route' => 'pos.history', 'permission' => 'garden.pos', 'icon' => 'fa-history'],
-    ['group' => 'Penjualan', 'label' => 'Pre-order', 'route' => 'preorders.index', 'permission' => 'garden.preorders', 'icon' => 'fa-calendar-check-o'],
+    ['group' => 'Kasir', 'label' => 'Dashboard', 'route' => 'dashboard', 'permission' => 'garden.dashboard', 'icon' => 'fa-th-large'],
+    ['group' => 'Kasir', 'label' => 'Penjualan', 'route' => 'pos.index', 'permission' => 'garden.pos', 'icon' => 'fa-shopping-cart'],
+    ['group' => 'Kasir', 'label' => 'Riwayat Transaksi', 'route' => 'pos.history', 'permission' => 'garden.pos', 'icon' => 'fa-history'],
+    ['group' => 'Kasir', 'label' => 'Pre-order', 'route' => 'preorders.index', 'permission' => 'garden.preorders', 'icon' => 'fa-calendar-check-o'],
+    ['group' => 'Kasir', 'label' => 'Belanja Stok', 'route' => 'purchases.index', 'permission' => 'garden.purchases', 'icon' => 'fa-cart-plus'],
+    ['group' => 'Kasir', 'label' => 'Hutang Supplier', 'route' => 'purchases.debts', 'permission' => 'garden.purchases', 'icon' => 'fa-credit-card'],
+    ['group' => 'Kasir', 'label' => 'Pengeluaran', 'route' => 'expenses.index', 'permission' => 'garden.expenses', 'icon' => 'fa-money'],
     ['group' => 'Laporan', 'label' => 'Laporan Ringkasan', 'route' => 'reports.index', 'permission' => 'garden.reports', 'icon' => 'fa-line-chart'],
     ['group' => 'Laporan', 'label' => 'Laporan Penjualan', 'route' => 'reports.sales', 'permission' => 'garden.reports.sales', 'icon' => 'fa-bar-chart'],
     ['group' => 'Laporan', 'label' => 'Transaksi & Kasir', 'route' => 'reports.transactions', 'permission' => 'garden.reports.sales', 'icon' => 'fa-list-alt'],
@@ -16,8 +19,6 @@ return [
     ['group' => 'Data Unit', 'label' => 'Produk & Stok', 'route' => 'products.index', 'permission' => 'garden.products', 'icon' => 'fa-cubes'],
     ['group' => 'Data Unit', 'label' => 'Customer', 'route' => 'customers.index', 'permission' => 'garden.customers', 'icon' => 'fa-users'],
     ['group' => 'Persediaan', 'label' => 'Bahan Baku', 'route' => 'ingredients.index', 'permission' => 'garden.ingredients', 'icon' => 'fa-leaf'],
-    ['group' => 'Persediaan', 'label' => 'Belanja Stok', 'route' => 'purchases.index', 'permission' => 'garden.purchases', 'icon' => 'fa-cart-plus'],
-    ['group' => 'Persediaan', 'label' => 'Hutang Supplier', 'route' => 'purchases.debts', 'permission' => 'garden.purchases', 'icon' => 'fa-credit-card'],
     ['group' => 'Persediaan', 'label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'permission' => 'garden.inventory', 'icon' => 'fa-exchange'],
     ['group' => 'Persediaan', 'label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'permission' => 'garden.stock-opnames', 'icon' => 'fa-check-square-o'],
     ['group' => 'HRIS', 'label' => 'Pegawai', 'route' => 'hris.employees.index', 'permission' => 'garden.hris.employees', 'icon' => 'fa-id-card-o'],

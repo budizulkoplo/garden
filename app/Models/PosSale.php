@@ -22,6 +22,7 @@ class PosSale extends Model
         'discount_type',
         'discount_value',
         'total',
+        'material_talangan',
         'amount_received',
         'change_amount',
         'payment_method',
@@ -34,6 +35,7 @@ class PosSale extends Model
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'total' => 'decimal:2',
+        'material_talangan' => 'decimal:2',
         'amount_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
     ];
