@@ -10,6 +10,7 @@ return [
     ['group' => 'Kasir', 'label' => 'Pengeluaran', 'route' => 'expenses.index', 'permission' => 'garden.expenses', 'icon' => 'fa-money'],
     ['group' => 'Laporan', 'label' => 'Laporan Ringkasan', 'route' => 'reports.index', 'permission' => 'garden.reports', 'icon' => 'fa-line-chart'],
     ['group' => 'Laporan', 'label' => 'Laporan Harian', 'route' => 'reports.daily', 'permission' => 'garden.reports.sales', 'icon' => 'fa-calendar'],
+    ['group' => 'Laporan', 'label' => 'Laporan Bulanan', 'route' => 'reports.monthly', 'permission' => 'garden.reports.sales', 'icon' => 'fa-calendar'],
     ['group' => 'Laporan', 'label' => 'Laporan Penjualan', 'route' => 'reports.sales', 'permission' => 'garden.reports.sales', 'icon' => 'fa-bar-chart'],
     ['group' => 'Laporan', 'label' => 'Transaksi & Kasir', 'route' => 'reports.transactions', 'permission' => 'garden.reports.sales', 'icon' => 'fa-list-alt'],
     ['group' => 'Laporan', 'label' => 'Laporan Persediaan', 'route' => 'reports.inventory', 'permission' => 'garden.reports.inventory', 'icon' => 'fa-archive'],

@@ -87,6 +87,7 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::post('/pre-order/{preOrder}/status', [PosPreOrderController::class, 'updateStatus'])->name('preorders.status');
     Route::get('/laporan', [ModuleController::class, 'reports'])->name('reports.index');
     Route::get('/laporan/harian', [ReportController::class, 'daily'])->name('reports.daily');
+    Route::get('/laporan/bulanan', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('/laporan/penjualan', [ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/laporan/transaksi', [ReportController::class, 'transactions'])->name('reports.transactions');
     Route::get('/laporan/persediaan', [ReportController::class, 'inventory'])->name('reports.inventory');

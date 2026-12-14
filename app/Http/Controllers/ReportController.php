@@ -172,6 +172,95 @@ class ReportController extends Controller
         ]);
     }
 
+    public function monthly(Request $request): View
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', 'integer', 'between:1,12'],
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+        ]);
+        $month = (int) ($validated['month'] ?? now()->month);
+        $year = (int) ($validated['year'] ?? now()->year);
+        $monthStart = CarbonImmutable::createFromDate($year, $month, 1)->startOfMonth();
+        $monthEnd = $monthStart->endOfMonth();
+        $days = [];
+
+        for ($day = 1; $day <= $monthStart->daysInMonth; $day++) {
+            $date = $monthStart->setDay($day)->toDateString();
+            $days[$date] = [
+                'date' => $date,
+                'sales' => 0.0,
+                'dp' => 0.0,
+                'discount' => 0.0,
+                'purchases' => 0.0,
+                'expenses' => 0.0,
+            ];
+        }
+
+        $directSales = PosSale::query()
+            ->where('status', 'paid')
+            ->whereDoesntHave('preOrder')
+            ->whereBetween('sale_date', [$monthStart->startOfDay(), $monthEnd->endOfDay()])
+            ->get(['sale_date', 'total', 'material_talangan', 'discount']);
+        foreach ($directSales as $sale) {
+            $date = $sale->sale_date->toDateString();
+            $days[$date]['sales'] += max((float) $sale->total - (float) $sale->material_talangan, 0);
+            $days[$date]['discount'] += (float) $sale->discount;
+        }
+
+        $preOrderPayments = PosPreOrderPayment::query()
+            ->with('preOrder.payments')
+            ->whereBetween('paid_at', [$monthStart->startOfDay(), $monthEnd->endOfDay()])
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get();
+        foreach ($preOrderPayments as $payment) {
+            $date = $payment->paid_at->toDateString();
+            $recognizedRevenue = $payment->recognized_revenue;
+            if ($payment->payment_type === 'dp') {
+                $days[$date]['dp'] += $recognizedRevenue;
+            } else {
+                $days[$date]['sales'] += $recognizedRevenue;
+            }
+            $days[$date]['discount'] += $payment->recognized_discount_share;
+        }
+
+        $purchases = IngredientPurchase::query()
+            ->whereDate('purchase_date', '>=', $monthStart->toDateString())
+            ->whereDate('purchase_date', '<=', $monthEnd->toDateString())
+            ->get(['purchase_date', 'total']);
+        foreach ($purchases as $purchase) {
+            $date = Carbon::parse($purchase->purchase_date)->toDateString();
+            $days[$date]['purchases'] += (float) $purchase->total;
+        }
+
+        $expenses = OperationalExpense::query()
+            ->whereDate('expense_date', '>=', $monthStart->toDateString())
+            ->whereDate('expense_date', '<=', $monthEnd->toDateString())
+            ->get(['expense_date', 'amount']);
+        foreach ($expenses as $expense) {
+            $date = $expense->expense_date->toDateString();
+            $days[$date]['expenses'] += (float) $expense->amount;
+        }
+
+        $dailyRows = collect($days)->map(function (array $row): array {
+            $row['sales'] = round($row['sales'], 2);
+            $row['dp'] = round($row['dp'], 2);
+            $row['discount'] = round($row['discount'], 2);
+            $row['purchases'] = round($row['purchases'], 2);
+            $row['expenses'] = round($row['expenses'], 2);
+            $row['net_total'] = round($row['sales'] + $row['dp'] - $row['purchases'] - $row['expenses'], 2);
+
+            return $row;
+        })->values();
+
+        return view('modules.monthly-report', [
+            'pageTitle' => 'Laporan Bulanan',
+            'month' => $month,
+            'year' => $year,
+            'dailyRows' => $dailyRows,
+        ]);
+    }
+
     public function sales(Request $request): View
     {
         $range = $this->periodRange($request);
