@@ -81,7 +81,6 @@
         .mobile-print-actions{display:flex;gap:8px;margin-bottom:12px}
         .mobile-print-actions .mobile-button{flex:1}
         @media(min-width:700px){body{padding:20px 0}.mobile-shell{min-height:calc(100vh - 40px);overflow:hidden;border:1px solid #e8efeb;border-radius:20px;box-shadow:0 12px 40px rgba(26,65,48,.08)}.mobile-topbar{position:relative}.mobile-nav{bottom:20px;border-radius:0 0 20px 20px}}
-        @media(min-width:700px){.mobile-pwa-install{bottom:100px}}
         @media print{body,.mobile-shell{width:100%;min-height:0;margin:0;padding:0;background:#fff;box-shadow:none;border:0}.mobile-topbar,.mobile-nav,.mobile-pwa-install,.mobile-print-actions{display:none!important}.mobile-content{padding:0}.mobile-card{box-shadow:none}}
         :root{--green:#047857;--green-dark:#065f46;--green-soft:#e4f7ef;--ink:#17372d;--muted:#75877f;--line:#e4eee8;--page:#f4f9f6;--surface:#fff;--red:#c2414b}
         body{background:linear-gradient(180deg,#edf8f2 0,#f6faf8 260px,#f6faf8 100%);font-family:Inter,"Segoe UI",Arial,sans-serif}
@@ -113,9 +112,11 @@
         .mobile-nav a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
         .mobile-nav a.is-active{color:#047857}
         .mobile-nav a.is-active svg{stroke-width:2.2}
-        .mobile-pwa-install{position:fixed;right:max(16px,calc((100vw - 520px)/2 + 16px));bottom:calc(82px + env(safe-area-inset-bottom));z-index:20;display:grid;width:54px;height:54px;place-items:center;border:0;border-radius:50%;background:linear-gradient(135deg,#0aa875,#056746);color:#fff;box-shadow:0 8px 22px rgba(4,108,74,.32);cursor:pointer}
+        .mobile-topbar-actions{display:flex;flex:0 0 auto;align-items:center;gap:7px}
+        .mobile-topbar-actions form{margin:0}
+        .mobile-pwa-install{display:inline-flex;min-height:34px;align-items:center;justify-content:center;gap:5px;padding:7px 9px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:10px;font-weight:700;white-space:nowrap;cursor:pointer}
         .mobile-pwa-install[hidden]{display:none}
-        .mobile-pwa-install svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+        .mobile-pwa-install svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
         .mobile-dashboard-hero{position:relative;overflow:hidden;margin:-18px -16px 16px;padding:22px 19px 19px;border-radius:0 0 25px 25px;background:linear-gradient(135deg,#087d59 0%,#05966b 58%,#13aa78 100%);color:#fff;box-shadow:0 12px 24px rgba(2,106,72,.19)}
         .mobile-dashboard-hero:before,.mobile-dashboard-hero:after{position:absolute;right:-46px;width:190px;height:190px;border:1px solid rgba(255,255,255,.12);border-radius:50%;content:"";pointer-events:none}
         .mobile-dashboard-hero:before{top:-92px}
@@ -182,10 +183,16 @@
                 <img src="{{ asset('logo-garden.png') }}" alt="">
                 <span><strong>Garden Mobile</strong><small>{{ $employee->name }} · {{ $employee->user?->companyUnit?->name ?? 'Unit' }}</small></span>
             </div>
-            <form method="POST" action="{{ route('mobile.logout') }}">
-                @csrf
-                <button class="mobile-logout" type="submit">Keluar</button>
-            </form>
+            <div class="mobile-topbar-actions">
+                <button class="mobile-pwa-install" type="button" data-pwa-install aria-label="Install aplikasi Garden Mobile" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"></path><path d="M5 15v5h14v-5"></path></svg>
+                    <span>Install</span>
+                </button>
+                <form method="POST" action="{{ route('mobile.logout') }}">
+                    @csrf
+                    <button class="mobile-logout" type="submit">Keluar</button>
+                </form>
+            </div>
         </header>
 
         <main class="mobile-content">
@@ -222,10 +229,6 @@
                 </div>
             </section>
         </div>
-
-        <button class="mobile-pwa-install" type="button" data-pwa-install aria-label="Install aplikasi Garden Mobile" title="Install Garden Mobile" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"></path><path d="M5 15v5h14v-5"></path></svg>
-        </button>
 
         <nav class="mobile-nav" aria-label="Navigasi Garden Mobile">
             <a href="{{ route('mobile.dashboard') }}" class="{{ request()->routeIs('mobile.dashboard') ? 'is-active' : '' }}" aria-label="Beranda">

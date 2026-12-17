@@ -70,7 +70,7 @@ class EmployeeMobilePortalTest extends TestCase
             'password' => 'employee-password',
         ])->assertRedirect(route('mobile.dashboard'));
 
-        $this->get(route('mobile.dashboard'))
+        $dashboardResponse = $this->get(route('mobile.dashboard'))
             ->assertOk()
             ->assertSee($employee->name)
             ->assertSee('Presensi hari ini')
@@ -80,6 +80,10 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertSee('navigator.serviceWorker', false)
             ->assertSee('data-attendance-form', false)
             ->assertSee('data-camera-input', false);
+        $this->assertMatchesRegularExpression(
+            '/<header class="mobile-topbar">(?:(?!<\/header>).)*data-pwa-install/s',
+            $dashboardResponse->getContent()
+        );
 
         Storage::fake('public');
         $this->post(route('mobile.attendance.check-in'), [
