@@ -16,6 +16,7 @@ use App\Models\Product;
 use App\Models\RestaurantProfile;
 use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
+use App\Models\TransactionCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -373,6 +374,10 @@ class ModuleController extends Controller
     {
         return view('modules.operational-expenses', [
             'pageTitle' => 'Pengeluaran Operasional',
+            'transactionCategories' => TransactionCategory::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(),
             'expenses' => OperationalExpense::query()
                 ->with('creator')
                 ->orderByDesc('expense_date')

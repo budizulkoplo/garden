@@ -75,15 +75,23 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertSee($employee->name)
             ->assertSee('Presensi hari ini')
             ->assertDontSee('Selamat datang di Garden Mobile.')
-            ->assertSee('employee-mobile.webmanifest')
+            ->assertSee('href="/employee-mobile.webmanifest"', false)
+            ->assertSee('data-pwa-install aria-label="Install aplikasi Garden Mobile"', false)
             ->assertSee('data-pwa-install', false)
-            ->assertSee('navigator.serviceWorker', false)
+            ->assertSee('data-pwa-install-help', false)
+            ->assertSee('.register("/employee-mobile-sw.js", { scope: "/mobile/" })', false)
             ->assertSee('data-attendance-form', false)
             ->assertSee('data-camera-input', false);
         $this->assertMatchesRegularExpression(
             '/<header class="mobile-topbar">(?:(?!<\/header>).)*data-pwa-install/s',
             $dashboardResponse->getContent()
         );
+        $this->assertMatchesRegularExpression(
+            '/<button\b(?=[^>]*data-pwa-install)(?![^>]*\shidden(?:\s|>))[^>]*>/',
+            $dashboardResponse->getContent()
+        );
+        $this->assertFileExists(public_path('employee-mobile-icons/icon-192.png'));
+        $this->assertFileExists(public_path('employee-mobile-icons/icon-512.png'));
 
         Storage::fake('public');
         $this->post(route('mobile.attendance.check-in'), [

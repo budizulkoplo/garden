@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\CompanyUnitController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeePortalController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\PosPreOrderController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleManagementController;
+use App\Http\Controllers\TransactionCategoryController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -65,10 +67,18 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
     Route::post('/hutang/{purchase}/pelunasan', [ModuleController::class, 'payPurchaseDebt'])->name('purchases.debts.pay');
     Route::get('/pengeluaran', [ModuleController::class, 'expenses'])->name('expenses.index');
     Route::post('/pengeluaran', [ModuleController::class, 'storeExpense'])->name('expenses.store');
+    Route::get('/master/kategori-transaksi', [TransactionCategoryController::class, 'index'])->name('transaction-categories.index');
+    Route::post('/master/kategori-transaksi', [TransactionCategoryController::class, 'store'])->name('transaction-categories.store');
+    Route::post('/master/kategori-transaksi/{transactionCategory}', [TransactionCategoryController::class, 'update'])->name('transaction-categories.update');
+    Route::delete('/master/kategori-transaksi/{transactionCategory}', [TransactionCategoryController::class, 'destroy'])->name('transaction-categories.destroy');
     Route::get('/mutasi-stok', [ModuleController::class, 'stockMovements'])->name('inventory.movements');
     Route::post('/mutasi-stok', [ModuleController::class, 'storeStockMovement'])->name('inventory.movements.store');
     Route::get('/stok-opname', [ModuleController::class, 'stockOpnames'])->name('stock-opnames.index');
     Route::post('/stok-opname', [ModuleController::class, 'storeStockOpname'])->name('stock-opnames.store');
+    Route::get('/aset', [AssetController::class, 'index'])->name('assets.index');
+    Route::get('/aset/tambah', [AssetController::class, 'create'])->name('assets.create');
+    Route::post('/aset', [AssetController::class, 'store'])->name('assets.store');
+    Route::get('/aset/nomor-nota', [AssetController::class, 'generateNotaNumber'])->name('assets.generate-nota');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');

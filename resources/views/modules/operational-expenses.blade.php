@@ -19,7 +19,15 @@
                             </div>
                             <div class="form-group">
                                 <label for="expenseCategory">Kategori *</label>
-                                <input id="expenseCategory" type="text" name="category" class="form-control" value="{{ old('category') }}" maxlength="100" placeholder="Contoh: Listrik, transportasi, sewa" required>
+                                <select id="expenseCategory" name="category" class="form-control" required>
+                                    <option value="">Pilih kategori transaksi</option>
+                                    @foreach ($transactionCategories as $category)
+                                        <option value="{{ $category->name }}" @selected(old('category') === $category->name)>{{ $category->name }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($transactionCategories->isEmpty())
+                                    <small class="text-muted">Belum ada kategori aktif. Tambahkan dari menu Data Master &gt; Kategori Transaksi.</small>
+                                @endif
                                 @error('category')<small class="text-danger">{{ $message }}</small>@enderror
                             </div>
                             <div class="form-group">

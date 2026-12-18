@@ -56,6 +56,11 @@
             @elseif ($activeCompanyUnit)
                 <li><span class="active-unit-label">{{ $activeCompanyUnit->name }}</span></li>
             @endif
+            <li>
+                <button class="btn btn-primary btn-sm garden-pwa-install" type="button" data-admin-pwa-install aria-label="Install aplikasi Garden System">
+                    <i class="fa fa-download" aria-hidden="true"></i> <span>Install App</span>
+                </button>
+            </li>
             <li class="dropdown pickup-alert-dropdown">
                 <a href="#" class="dropdown-toggle pickup-alert-trigger" data-toggle="dropdown" aria-label="Notifikasi pesanan" aria-expanded="false" data-read-order-notifications data-read-url="{{ route('preorders.notifications.read') }}" data-csrf-token="{{ csrf_token() }}">
                     <i class="fa fa-bell" aria-hidden="true"></i>
@@ -120,6 +125,7 @@
         </ul>
     </nav>
 </div>
+<div class="garden-pwa-install-help" data-admin-pwa-install-help role="status" hidden></div>
 
 <script>
     document.addEventListener('click', function (event) {
@@ -138,6 +144,27 @@
 </script>
 
 <style>
+    .garden-pwa-install {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 34px;
+        margin: 0 10px;
+    }
+
+    .garden-pwa-install[hidden],
+    .garden-pwa-install-help[hidden] {
+        display: none !important;
+    }
+
+    .garden-pwa-install-help {
+        padding: 10px 15px;
+        border-bottom: 1px solid #dce9e2;
+        background: #f0fdf4;
+        color: #315b4a;
+        font-size: 13px;
+    }
+
     .garden-system-brand {
         display: inline-flex;
         align-items: center;

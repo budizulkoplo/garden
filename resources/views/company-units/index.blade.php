@@ -133,8 +133,7 @@
     </div>
 @endsection
 
-@section('scripts')
-    @parent
+@section('styles')
     <style>
         .unit-list-heading,.unit-card-identity,.unit-card-meta,.unit-card-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
         .unit-list-heading > div { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
@@ -186,6 +185,10 @@
             .managed-user-card { padding:13px; }
         }
     </style>
+@endsection
+
+@section('scripts')
+    @parent
     <script>
         (function () {
             const checkbox = document.getElementById('newUserSystemAdmin');
