@@ -26,6 +26,24 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertRedirect(route('mobile.login'));
     }
 
+    public function test_mobile_subdomain_login_uses_existing_employee_login_actions(): void
+    {
+        [, $user] = $this->createEmployeeAccount('MOBILE-SUBDOMAIN', 'mobile-subdomain');
+        $subdomainLoginUrl = 'https://mobile.gardensystem.web.id/login';
+
+        $this->get($subdomainLoginUrl)
+            ->assertOk()
+            ->assertSee('Masuk Garden Mobile')
+            ->assertSee('/mobile/login', false);
+
+        $response = $this->post($subdomainLoginUrl, [
+            'username' => $user->username,
+            'password' => 'employee-password',
+        ])->assertRedirect()->assertSessionHas('login', true);
+
+        $this->assertStringContainsString('/mobile', $response->headers->get('Location'));
+    }
+
     public function test_mobile_login_rejects_accounts_without_an_active_employee_link(): void
     {
         [, $inactiveUser, $inactiveEmployee] = $this->createEmployeeAccount('MOBILE-INACTIVE', 'mobile-inactive');

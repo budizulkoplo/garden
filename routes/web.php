@@ -19,6 +19,12 @@ use Illuminate\Support\Facades\Route;
 /*
 LOGIN
 */
+Route::domain('mobile.gardensystem.web.id')->group(function () {
+    Route::redirect('/', '/login');
+    Route::get('/login', [EmployeePortalController::class, 'login']);
+    Route::post('/login', [EmployeePortalController::class, 'authenticate']);
+});
+
 Route::get('/login', [AuthController::class, 'login'])->name('login');
 Route::post('/login', [AuthController::class, 'authenticate'])->name('authenticate');
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
