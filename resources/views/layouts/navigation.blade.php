@@ -60,10 +60,11 @@
             ],
         ],
         [
-            'heading' => 'Data Unit',
+            'heading' => 'Data Master',
             'items' => [
                 ['label' => 'Produk & Stok', 'route' => 'products.index', 'icon' => 'fa-cubes'],
                 ['label' => 'Customer', 'route' => 'customers.index', 'icon' => 'fa-users'],
+                ['label' => 'Kategori Transaksi', 'route' => 'transaction-categories.index', 'icon' => 'fa-tags'],
             ],
         ],
         [
@@ -72,6 +73,7 @@
                 ['label' => 'Bahan Baku', 'route' => 'ingredients.index', 'icon' => 'fa-leaf'],
                 ['label' => 'Mutasi Stok', 'route' => 'inventory.movements', 'icon' => 'fa-exchange'],
                 ['label' => 'Stok Opname', 'route' => 'stock-opnames.index', 'icon' => 'fa-check-square-o'],
+                ['label' => 'Aset', 'route' => 'assets.index', 'icon' => 'fa-briefcase'],
             ],
         ],
         [

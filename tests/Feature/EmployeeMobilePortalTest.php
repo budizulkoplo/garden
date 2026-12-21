@@ -26,6 +26,24 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertRedirect(route('mobile.login'));
     }
 
+    public function test_mobile_subdomain_login_uses_existing_employee_login_actions(): void
+    {
+        [, $user] = $this->createEmployeeAccount('MOBILE-SUBDOMAIN', 'mobile-subdomain');
+        $subdomainLoginUrl = 'https://mobile.gardensystem.web.id/login';
+
+        $this->get($subdomainLoginUrl)
+            ->assertOk()
+            ->assertSee('Masuk Garden Mobile')
+            ->assertSee('/mobile/login', false);
+
+        $response = $this->post($subdomainLoginUrl, [
+            'username' => $user->username,
+            'password' => 'employee-password',
+        ])->assertRedirect()->assertSessionHas('login', true);
+
+        $this->assertStringContainsString('/mobile', $response->headers->get('Location'));
+    }
+
     public function test_mobile_login_rejects_accounts_without_an_active_employee_link(): void
     {
         [, $inactiveUser, $inactiveEmployee] = $this->createEmployeeAccount('MOBILE-INACTIVE', 'mobile-inactive');
@@ -75,15 +93,23 @@ class EmployeeMobilePortalTest extends TestCase
             ->assertSee($employee->name)
             ->assertSee('Presensi hari ini')
             ->assertDontSee('Selamat datang di Garden Mobile.')
-            ->assertSee('employee-mobile.webmanifest')
+            ->assertSee('href="/employee-mobile.webmanifest"', false)
+            ->assertSee('data-pwa-install aria-label="Install aplikasi Garden Mobile"', false)
             ->assertSee('data-pwa-install', false)
-            ->assertSee('navigator.serviceWorker', false)
+            ->assertSee('data-pwa-install-help', false)
+            ->assertSee('.register("/employee-mobile-sw.js", { scope: "/mobile/" })', false)
             ->assertSee('data-attendance-form', false)
             ->assertSee('data-camera-input', false);
         $this->assertMatchesRegularExpression(
             '/<header class="mobile-topbar">(?:(?!<\/header>).)*data-pwa-install/s',
             $dashboardResponse->getContent()
         );
+        $this->assertMatchesRegularExpression(
+            '/<button\b(?=[^>]*data-pwa-install)(?![^>]*\shidden(?:\s|>))[^>]*>/',
+            $dashboardResponse->getContent()
+        );
+        $this->assertFileExists(public_path('employee-mobile-icons/icon-192.png'));
+        $this->assertFileExists(public_path('employee-mobile-icons/icon-512.png'));
 
         Storage::fake('public');
         $this->post(route('mobile.attendance.check-in'), [

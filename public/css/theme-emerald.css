@@ -116,6 +116,24 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
     height: 60px;
 }
 
+.row.border-bottom > .navbar-static-top {
+    display: flex;
+    align-items: center;
+}
+
+.row.border-bottom .navbar-top-links {
+    display: flex;
+    align-items: center;
+    height: 60px;
+    margin: 0 0 0 auto;
+}
+
+.row.border-bottom .navbar-top-links > li {
+    display: flex;
+    align-items: center;
+    height: 60px;
+}
+
 .row.border-bottom .navbar-minimalize {
     flex: 0 0 auto;
     margin: 0 10px 0 20px;
@@ -132,7 +150,10 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
 }
 
 .unit-switch-form {
-    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    height: 60px;
+    padding: 0 10px;
 }
 
 .unit-switch-form .form-control {
@@ -141,6 +162,22 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
     color: #234b3b;
     background: #f8fbf9;
     border-color: #dce9e2;
+}
+
+.garden-pwa-install {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    margin: 0 10px;
+}
+
+.row.border-bottom .navbar-top-links > li > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 60px;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 
 .unit-switch-form .form-control option {
@@ -154,8 +191,10 @@ nav.navbar-static-side::-webkit-scrollbar-thumb {
 }
 
 .active-unit-label {
-    display: inline-block;
-    padding: 17px 10px;
+    display: inline-flex;
+    align-items: center;
+    height: 60px;
+    padding: 0 10px;
     color: #315b4a;
     font-weight: 600;
 }

@@ -215,11 +215,19 @@ class MultiUnitPosTest extends TestCase
         $session['level'] = $admin->level;
         $logo = UploadedFile::fake()->image('daisy-logo.png');
 
-        $this->withSession($session)
+        $pageResponse = $this->withSession($session)
             ->get(route('company-units.index'))
             ->assertOk()
             ->assertSee('unit-card')
             ->assertSee('Tambah unit');
+        $pageHtml = $pageResponse->getContent();
+        $bodyStart = strpos($pageHtml, '<body>');
+        $logoStyle = strpos($pageHtml, '.unit-logo-frame');
+
+        $this->assertNotFalse($bodyStart);
+        $this->assertNotFalse($logoStyle);
+        $this->assertLessThan($bodyStart, $logoStyle);
+        $this->assertStringContainsString('width:64px; height:64px;', substr($pageHtml, 0, $bodyStart));
 
         $this->withSession($session)
             ->post(route('company-units.update', $firstUnit), [
@@ -240,6 +248,7 @@ class MultiUnitPosTest extends TestCase
     public function test_dashboard_shows_upcoming_preorder_pickup_notifications(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
         PosPreOrder::query()->create([
             'company_unit_id' => $firstUnit->id,
             'order_number' => 'PRE-TEST-0001',
@@ -251,11 +260,21 @@ class MultiUnitPosTest extends TestCase
             'total' => 100,
         ]);
 
-        $this->withSession($this->userSession($user, $firstUnit))
+        $dashboardResponse = $this->withSession($this->userSession($user, $firstUnit))
             ->get(route('dashboard'))
             ->assertOk()
+            ->assertSee('admin.webmanifest', false)
+            ->assertSee('data-admin-pwa-install', false)
+            ->assertSee('garden-admin-sw.js', false)
             ->assertSee('Pengingat pengambilan pre-order')
             ->assertSee('Customer Hari Ini');
+
+        $this->assertMatchesRegularExpression(
+            '/<button\b(?=[^>]*data-admin-pwa-install)(?![^>]*\shidden(?:\s|>))[^>]*>/',
+            $dashboardResponse->getContent()
+        );
+        $this->assertFileExists(public_path('admin.webmanifest'));
+        $this->assertFileExists(public_path('garden-admin-sw.js'));
     }
 
     public function test_preorder_reserves_stock_and_cancellation_releases_it(): void

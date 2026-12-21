@@ -3,6 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#047857">
+    <link rel="manifest" href="{{ request()->getBaseUrl() }}/admin.webmanifest">
     <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') . '?v=' . filemtime(public_path('logo-garden.png')) }}">
     <title>Garden System - @yield('title')</title>
 
@@ -41,6 +43,7 @@
     <link rel="stylesheet" href="{{ asset('css/plugins/toastr/toastr.min.css') }}" />
     <link rel="stylesheet" href="{{ asset('css/plugins/sweetalert/sweetalert.css') }}" />
 
+    @yield('styles')
 </head>
 <body class="{{ request()->routeIs('pos.index', 'preorders.index', 'preorders.create', 'preorders.edit') ? 'garden-counter-workspace' : '' }}">
 
@@ -170,6 +173,15 @@
             return;
         }
 
+        const closeModal = (modal) => {
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('modal-open');
+            if (modal._returnFocusElement) {
+                modal._returnFocusElement.focus();
+            }
+        };
+
         const modalOpenButton = clickTarget.closest('[data-open-modal]');
         const modalCloseButton = clickTarget.closest('[data-close-modal]');
         const modalId = modalOpenButton
@@ -183,6 +195,7 @@
                         openModal.classList.remove('is-open');
                         openModal.setAttribute('aria-hidden', 'true');
                     });
+                    document.body.classList.add('modal-open');
                     modal._returnFocusElement = modalOpenButton;
                     modal.classList.add('is-open');
                     modal.setAttribute('aria-hidden', 'false');
@@ -191,11 +204,7 @@
                         firstInput.focus();
                     }
                 } else {
-                    modal.classList.remove('is-open');
-                    modal.setAttribute('aria-hidden', 'true');
-                    if (modal._returnFocusElement) {
-                        modal._returnFocusElement.focus();
-                    }
+                    closeModal(modal);
                 }
             }
             return;
@@ -226,6 +235,7 @@
         if (overlay && overlay.dataset.static !== 'true' && event.target === overlay) {
             overlay.classList.remove('is-open');
             overlay.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('modal-open');
             if (overlay._returnFocusElement) {
                 overlay._returnFocusElement.focus();
             }
@@ -241,6 +251,7 @@
         if (modal && modal.dataset.static !== 'true') {
             modal.classList.remove('is-open');
             modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('modal-open');
             if (modal._returnFocusElement) {
                 modal._returnFocusElement.focus();
             }
@@ -383,6 +394,85 @@
 @section('scripts')
 @show
 <script src="{{ asset('js/money-input-format.js') . '?v=' . filemtime(public_path('js/money-input-format.js')) }}"></script>
+
+<script>
+    (function () {
+        const installButton = document.querySelector('[data-admin-pwa-install]');
+        const installHelp = document.querySelector('[data-admin-pwa-install-help]');
+        let deferredInstallPrompt = null;
+
+        function isInstalled() {
+            return window.matchMedia('(display-mode: standalone)').matches
+                || navigator.standalone === true;
+        }
+
+        function hideInstallButton() {
+            installButton.hidden = true;
+            installHelp.hidden = true;
+            deferredInstallPrompt = null;
+        }
+
+        function showInstallHelp() {
+            const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent)
+                || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            installHelp.textContent = isAppleMobile
+                ? 'Untuk memasang di iPad, ketuk Bagikan lalu pilih "Tambahkan ke Layar Utama".'
+                : 'Buka menu browser lalu pilih "Install aplikasi" atau "Tambahkan ke layar utama". Pastikan aplikasi dibuka melalui koneksi HTTPS.';
+            installHelp.hidden = false;
+        }
+
+        if (isInstalled()) {
+            hideInstallButton();
+        }
+
+        window.addEventListener('beforeinstallprompt', function (event) {
+            if (isInstalled()) {
+                hideInstallButton();
+                return;
+            }
+
+            event.preventDefault();
+            deferredInstallPrompt = event;
+            installHelp.hidden = true;
+        });
+
+        installButton.addEventListener('click', async function () {
+            if (!deferredInstallPrompt) {
+                showInstallHelp();
+                return;
+            }
+
+            const installPrompt = deferredInstallPrompt;
+            deferredInstallPrompt = null;
+            installHelp.hidden = true;
+
+            try {
+                await installPrompt.prompt();
+                const choice = await installPrompt.userChoice;
+                if (choice.outcome === 'accepted') {
+                    hideInstallButton();
+                } else {
+                    showInstallHelp();
+                }
+            } catch (error) {
+                console.error('Prompt instalasi Garden System gagal.', error);
+                showInstallHelp();
+            }
+        });
+
+        window.addEventListener('appinstalled', hideInstallButton);
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker
+                    .register(@json(request()->getBaseUrl().'/garden-admin-sw.js'), {
+                        scope: @json(request()->getBaseUrl().'/'),
+                    })
+                    .catch((error) => console.error('Service worker Garden System gagal didaftarkan.', error));
+            });
+        }
+    }());
+</script>
 
 </body>
 </html>
