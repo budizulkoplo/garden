@@ -1008,6 +1008,27 @@
                 flex-basis:calc(38% - 6px) !important;
             }
         }
+        #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields .payment-method-buttons {
+            display:grid !important;
+            grid-template-columns:repeat(5,minmax(0,1fr));
+            gap:6px;
+        }
+        #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields .payment-method-buttons button {
+            min-width:0;
+            min-height:44px;
+            padding:7px 5px;
+            border-radius:9px;
+            white-space:nowrap;
+        }
+        #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields .payment-method-buttons button:focus-visible {
+            outline:2px solid #07845f;
+            outline-offset:2px;
+        }
+        @media (max-width:480px) {
+            #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields .payment-method-buttons {
+                grid-template-columns:repeat(3,minmax(0,1fr));
+            }
+        }
     </style>
     <script>
         (function () {

@@ -570,13 +570,11 @@
                 align-self:start !important;
             }
             .preorder-main-row > .preorder-upcoming-column {
-                height:var(--preorder-calendar-height, 0px) !important;
-                max-height:var(--preorder-calendar-height, 0px) !important;
                 align-self:start !important;
             }
             .preorder-main-row > .preorder-upcoming-column > .ibox {
-                height:100% !important;
-                max-height:100% !important;
+                height:auto !important;
+                max-height:none !important;
             }
         }
         @media (max-width:991px) { .preorder-main-row { display:block !important; } .preorder-main-row > .preorder-upcoming-column { margin-top:14px; } .preorder-day { min-height:105px; padding:6px; } .preorder-day-event { font-size:9px; } }
@@ -605,6 +603,15 @@
             .preorder-main-row > .preorder-calendar-column > .ibox,
             .preorder-main-row > .preorder-upcoming-column > .ibox { height:auto !important; max-height:none !important; }
             .preorder-main-row > .preorder-upcoming-column > .ibox > .ibox-content { overflow:visible !important; }
+        }
+        @media (min-width:992px) {
+            .preorder-main-row { grid-template-columns:minmax(0,1fr) minmax(280px,340px) !important; align-items:start !important; }
+            .preorder-main-row > .preorder-calendar-column,
+            .preorder-main-row > .preorder-calendar-column > .ibox { height:auto !important; align-self:start !important; }
+            .preorder-main-row > .preorder-upcoming-column,
+            .preorder-main-row > .preorder-upcoming-column > .ibox { height:auto !important; max-height:none !important; align-self:start !important; }
+            .preorder-main-row > .preorder-upcoming-column > .ibox { flex:0 0 auto !important; }
+            .preorder-main-row > .preorder-upcoming-column > .ibox > .ibox-content { flex:0 0 auto !important; max-height:60vh; overflow-y:auto !important; }
         }
     </style>
     <script>
@@ -1052,23 +1059,6 @@
             renderProductCategories();
             renderProductPicker();
             createCalendar();
-
-            const preorderMainRow = document.querySelector('.preorder-main-row');
-            const preorderCalendarBox = document.querySelector('.preorder-calendar-column > .ibox');
-            function syncPreorderUpcomingHeight() {
-                if (!preorderMainRow || !preorderCalendarBox) return;
-                if (window.innerWidth < 992) {
-                    preorderMainRow.style.removeProperty('--preorder-calendar-height');
-                    return;
-                }
-                const calendarHeight = Math.ceil(preorderCalendarBox.getBoundingClientRect().height);
-                preorderMainRow.style.setProperty('--preorder-calendar-height', `${calendarHeight}px`);
-            }
-            syncPreorderUpcomingHeight();
-            window.addEventListener('resize', syncPreorderUpcomingHeight);
-            if (window.ResizeObserver) {
-                new ResizeObserver(syncPreorderUpcomingHeight).observe(preorderCalendarBox);
-            }
         }());
     </script>
 @endsection
