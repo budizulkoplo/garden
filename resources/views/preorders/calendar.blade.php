@@ -334,7 +334,7 @@
                             <option value="percent">Persentase (%)</option>
                         </select>
                         <label for="preorderDiscount" id="preorderDiscountLabel" class="m-t-xs">Diskon (Rp)</label>
-                        <input type="number" data-format-money name="discount" id="preorderDiscount" class="form-control" min="0" step="0.01" value="0">
+                        <input type="number" data-format-money name="discount" id="preorderDiscount" class="form-control" min="0" step="0.01">
                     </div>
                     <div class="preorder-total">
                         <span>Total pre-order</span>
@@ -343,7 +343,7 @@
                     <div class="row">
                         <div class="col-sm-6 form-group">
                             <label for="preorderDownPayment">DP awal (opsional, Rp)</label>
-                            <input type="number" data-format-money name="down_payment" id="preorderDownPayment" class="form-control" min="0" step="0.01" value="0">
+                            <input type="number" data-format-money name="down_payment" id="preorderDownPayment" class="form-control" min="0" step="0.01">
                             <small id="preorderBalanceSummary" class="text-muted">Sisa pembayaran: Rp 0</small>
                         </div>
                         <div class="col-sm-6 form-group" id="preorderDownPaymentMethodGroup" hidden>

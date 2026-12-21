@@ -58,10 +58,10 @@
                         <div class="col-sm-6 form-group"><label for="ingredientMinimumStock">Minimum stok</label><input id="ingredientMinimumStock" name="minimum_stock" type="number" min="0" step="0.001" class="form-control" value="0"></div>
                     </div>
                     <div class="row">
-                        <div class="col-sm-6 form-group"><label for="ingredientPrice">Harga pembelian</label><input id="ingredientPrice" name="latest_purchase_price" type="number" min="0" step="0.01" class="form-control" value="0"></div>
+                        <div class="col-sm-6 form-group"><label for="ingredientPrice">Harga pembelian</label><input id="ingredientPrice" name="latest_purchase_price" type="number" min="0" step="0.01" class="form-control"></div>
                         <div class="col-sm-6 form-group"><label for="ingredientPriceQuantity">Untuk jumlah satuan</label><input id="ingredientPriceQuantity" name="price_unit_quantity" type="number" min="0.001" step="0.001" class="form-control" value="1" required></div>
                     </div>
-                    <div class="form-group"><label for="ingredientSellingPrice">Harga jual per satuan dasar</label><input id="ingredientSellingPrice" name="selling_price" type="number" min="0" step="0.01" class="form-control" value="0" required></div>
+                    <div class="form-group"><label for="ingredientSellingPrice">Harga jual per satuan dasar</label><input id="ingredientSellingPrice" name="selling_price" type="number" min="0" step="0.01" class="form-control" required></div>
                     <div class="form-group"><label for="ingredientStatus">Status</label><select id="ingredientStatus" name="is_active" class="form-control"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                     <small class="text-muted">Misal harga Rp 8.000 untuk 1.000 gram menghasilkan biaya Rp 8 per gram. Stok sesudah dibuat dikelola melalui belanja, mutasi, dan stok opname.</small>
                 </div>
@@ -107,8 +107,8 @@
                 document.getElementById('ingredientOpeningStockGroup').hidden = false;
                 document.getElementById('ingredientOpeningStock').disabled = false;
                 document.getElementById('ingredientMinimumStock').value = '0';
-                document.getElementById('ingredientPrice').value = '0';
-                document.getElementById('ingredientSellingPrice').value = '0';
+                document.getElementById('ingredientPrice').value = '';
+                document.getElementById('ingredientSellingPrice').value = '';
                 document.getElementById('ingredientPriceQuantity').value = '1';
                 document.getElementById('ingredientStatus').value = '1';
             }

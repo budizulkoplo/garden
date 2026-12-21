@@ -129,15 +129,15 @@
                                         <button type="button" data-discount-type="percent">%</button>
                                     </div>
                                     <label for="discount" id="discountValueLabel" class="sr-only">Diskon (Rp)</label>
-                                    <input name="discount" id="discount" type="number" data-format-money min="0" step="0.01" value="0" class="form-control m-t-xs" placeholder="Jumlah diskon">
+                                    <input name="discount" id="discount" type="number" data-format-money min="0" step="0.01" class="form-control m-t-xs" placeholder="Jumlah diskon">
                                 </div>
                                 <div class="col-md-6 form-group">
                                     <label for="materialTalangan">Material talangan (Rp)</label>
-                                    <input name="material_talangan" id="materialTalangan" type="number" data-format-money min="0" step="0.01" value="0" class="form-control">
+                                    <input name="material_talangan" id="materialTalangan" type="number" data-format-money min="0" step="0.01" class="form-control">
                                 </div>
                                 <div class="col-md-6 form-group" id="cashReceivedGroup">
                                     <label for="amountReceived">Uang diterima (Rp)</label>
-                                    <input name="amount_received" id="amountReceived" type="number" data-format-money min="0" step="0.01" value="0" class="form-control">
+                                    <input name="amount_received" id="amountReceived" type="number" data-format-money min="0" step="0.01" class="form-control">
                                 </div>
                             </div>
                             </section>

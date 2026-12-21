@@ -1,5 +1,6 @@
 (function () {
     const numberFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+    const integerFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
     const valueProperty = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     const disabledProperty = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'disabled');
     const customValidityMethod = HTMLInputElement.prototype.setCustomValidity;
@@ -9,7 +10,7 @@
         'unit_price', 'base_salary', 'tenure_allowance', 'communication_allowance',
         'transport_allowance', 'meal_allowance', 'insurance_allowance', 'position_allowance',
         'insurance_deduction', 'overtime_amount', 'other_additions', 'loan_deduction',
-        'zakat_deduction', 'other_deductions',
+        'zakat_deduction', 'other_deductions', 'nominal', 'ppn', 'diskon', 'nilai_residu',
     ]);
 
     function isMoneyField(field) {
@@ -26,31 +27,60 @@
             || /(?:^|_)(?:amount|price|salary|allowance|deduction)$/.test(identifier);
     }
 
-    function parseNumber(value) {
-        let text = String(value ?? '').trim().replace(/[^\d,.\-+]/g, '');
+    function parseEditableNumber(value, groupingHint) {
+        const text = String(value ?? '').trim().replace(/[^\d,.\-+]/g, '');
         if (!text || text === '-' || text === '+') {
-            return '';
+            return {
+                value: '',
+                formattedValue: text,
+                decimalIndex: -1,
+            };
         }
 
         const sign = text.startsWith('-') ? '-' : '';
-        text = text.replace(/[+-]/g, '');
+        const signOffset = sign || text.startsWith('+') ? 1 : 0;
+        const unsigned = text.replace(/[+-]/g, '');
+        let decimalIndex = -1;
 
-        if (text.includes(',')) {
-            const decimalIndex = text.lastIndexOf(',');
-            const integer = text.slice(0, decimalIndex).replace(/[.,]/g, '');
-            const fraction = text.slice(decimalIndex + 1).replace(/\D/g, '');
-            text = `${integer || '0'}${fraction ? `.${fraction}` : ''}`;
-        } else if (/^\d{1,3}(?:\.\d{3})+$/.test(text)) {
-            text = text.replace(/\./g, '');
-        } else if ((text.match(/\./g) || []).length > 1) {
-            const decimalIndex = text.lastIndexOf('.');
-            const integer = text.slice(0, decimalIndex).replace(/\./g, '');
-            const fraction = text.slice(decimalIndex + 1);
-            text = fraction.length <= 2 ? `${integer}.${fraction}` : text.replace(/\./g, '');
+        if (unsigned.includes(',')) {
+            decimalIndex = unsigned.lastIndexOf(',');
+        } else {
+            const lastDot = unsigned.lastIndexOf('.');
+            if (lastDot >= 0) {
+                const fractionLength = unsigned.length - lastDot - 1;
+                const grouped = /^\d{1,3}(?:\.\d{3})+$/.test(unsigned)
+                    || fractionLength > 3
+                    || (groupingHint && !unsigned.includes(','));
+                if (!grouped) {
+                    decimalIndex = lastDot;
+                }
+            }
         }
 
-        const number = Number(`${sign}${text}`);
-        return Number.isFinite(number) ? String(number) : '';
+        const inputDecimalIndex = decimalIndex < 0 ? -1 : decimalIndex + signOffset;
+        const integerText = decimalIndex < 0 ? unsigned : unsigned.slice(0, decimalIndex);
+        const integerDigits = integerText.replace(/\D/g, '');
+        const fractionDigits = decimalIndex < 0 ? '' : unsigned.slice(decimalIndex + 1).replace(/\D/g, '');
+        const normalizedInteger = integerDigits || (decimalIndex >= 0 ? '0' : '');
+
+        if (!normalizedInteger && !fractionDigits) {
+            return {
+                value: '',
+                formattedValue: sign,
+                decimalIndex: inputDecimalIndex,
+            };
+        }
+
+        const integerValue = Number(`${sign}${normalizedInteger || '0'}`);
+        const formattedInteger = Number.isFinite(integerValue)
+            ? integerFormatter.format(integerValue)
+            : `${sign}${integerDigits}`;
+
+        return {
+            value: `${sign}${normalizedInteger || '0'}${fractionDigits ? `.${fractionDigits}` : ''}`,
+            formattedValue: `${formattedInteger}${decimalIndex >= 0 ? `,${fractionDigits}` : ''}`,
+            decimalIndex: inputDecimalIndex,
+        };
     }
 
     function formatNumber(value) {
@@ -61,9 +91,33 @@
         return Number.isFinite(number) ? numberFormatter.format(number) : '';
     }
 
-    function editableNumber(value) {
-        const number = Number(value);
-        return value === '' || !Number.isFinite(number) ? '' : String(number);
+    function digitsBefore(value, position) {
+        return (value.slice(0, position).match(/\d/g) || []).length;
+    }
+
+    function positionAfterDigits(value, digitCount) {
+        if (digitCount <= 0) {
+            return 0;
+        }
+
+        let seen = 0;
+        for (let index = 0; index < value.length; index += 1) {
+            if (/\d/.test(value[index]) && ++seen === digitCount) {
+                return index + 1;
+            }
+        }
+        return value.length;
+    }
+
+    function mapCaret(value, position, parsed) {
+        if (parsed.decimalIndex >= 0 && position > parsed.decimalIndex) {
+            const decimalPosition = parsed.formattedValue.indexOf(',');
+            if (decimalPosition >= 0) {
+                return decimalPosition + 1 + digitsBefore(value.slice(parsed.decimalIndex + 1), position - parsed.decimalIndex - 1);
+            }
+        }
+
+        return positionAfterDigits(parsed.formattedValue, digitsBefore(value, position));
     }
 
     function rangeMessage(field) {
@@ -103,9 +157,8 @@
             return;
         }
         const rawValue = valueProperty.get.call(field);
-        display.value = document.activeElement === display
-            ? editableNumber(rawValue)
-            : formatNumber(rawValue);
+        display.value = formatNumber(rawValue);
+        display._lastFormattedValue = display.value;
         display.disabled = disabledProperty.get.call(field);
         updateValidity(field);
     }
@@ -144,6 +197,7 @@
         display.required = field.required;
         display.disabled = field.disabled;
         display.value = formatNumber(valueProperty.get.call(field));
+        display._lastFormattedValue = display.value;
         display.setAttribute('value', display.value);
 
         if (originalId) {
@@ -239,20 +293,28 @@
         });
         updateValidity(field);
 
-        display.addEventListener('focus', () => {
-            display.value = editableNumber(valueProperty.get.call(field));
-        });
-        display.addEventListener('input', (event) => {
-            valueProperty.set.call(field, parseNumber(display.value));
+        function syncDisplayValue(event) {
+            const inputValue = display.value;
+            const selectionStart = display.selectionStart ?? inputValue.length;
+            const selectionEnd = display.selectionEnd ?? selectionStart;
+            const previousValue = display._lastFormattedValue || '';
+            const groupingHint = /^\d{1,3}(?:\.\d{3})+$/.test(previousValue.replace(/^-/, ''));
+            const parsed = parseEditableNumber(inputValue, groupingHint);
+            valueProperty.set.call(field, parsed.value);
+            display.value = parsed.formattedValue;
+            display._lastFormattedValue = display.value;
+            display.setSelectionRange(
+                mapCaret(inputValue, selectionStart, parsed),
+                mapCaret(inputValue, selectionEnd, parsed)
+            );
             updateValidity(field);
             event.stopPropagation();
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-        });
+            field.dispatchEvent(new Event(event.type, { bubbles: true }));
+        }
+
+        display.addEventListener('input', syncDisplayValue);
         display.addEventListener('change', (event) => {
-            valueProperty.set.call(field, parseNumber(display.value));
-            updateValidity(field);
-            event.stopPropagation();
-            field.dispatchEvent(new Event('change', { bubbles: true }));
+            syncDisplayValue(event);
         });
         display.addEventListener('blur', () => updateDisplay(field));
 

@@ -42,8 +42,8 @@
         'trackStock' => (bool) $product->track_stock,
     ])->values();
     $discountType = old('discount_type', $isEdit ? ($order->discount_type ?? 'amount') : 'amount');
-    $discountValue = old('discount', $isEdit ? ($order->discount_value ?? $order->discount) : 0);
-    $materialTalangan = old('material_talangan', $isEdit ? $order->material_talangan : 0);
+    $discountValue = old('discount', $isEdit ? ($order->discount_value ?? $order->discount) : '');
+    $materialTalangan = old('material_talangan', $isEdit ? $order->material_talangan : '');
     $pickupValue = old('pickup_at', $isEdit ? $order->pickup_at->format('Y-m-d\TH:i') : $pickupAt);
     $customerName = old('customer_name', $isEdit ? $order->customer_name : '');
     $customerPhone = old('customer_phone', $isEdit ? $order->customer_phone : '');
@@ -174,7 +174,7 @@
                                         @if(!$isEdit)
                                             <div class="form-group preorder-down-payment-group" id="preorderDownPaymentGroup">
                                                 <label for="preorderDownPayment">DP / pembayaran penuh (Rp)</label>
-                                                <input id="preorderDownPayment" name="down_payment" type="number" data-format-money min="0" step="0.01" value="{{ old('down_payment', 0) }}" class="form-control">
+                                                <input id="preorderDownPayment" name="down_payment" type="number" data-format-money min="0" step="0.01" value="{{ old('down_payment') }}" class="form-control">
                                             </div>
                                             <div class="form-group" id="preorderDownPaymentMethodGroup" hidden>
                                                 <label>Metode pembayaran DP</label>

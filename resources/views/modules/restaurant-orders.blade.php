@@ -51,13 +51,13 @@
                                 <div class="col-sm-6">
                                     <div class="form-group">
                                         <label>Diskon Rupiah</label>
-                                        <input type="number" step="0.01" min="0" name="discount" id="orderDiscount" class="form-control" value="{{ old('discount', $editingOrder?->discount ?? 0) }}">
+                                        <input type="number" step="0.01" min="0" name="discount" id="orderDiscount" class="form-control" value="{{ old('discount', $editingOrder?->discount) }}">
                                     </div>
                                 </div>
                                 <div class="col-sm-6">
                                     <div class="form-group">
                                         <label>Uang Diterima</label>
-                                        <input type="number" step="0.01" min="0" name="cash_received" id="orderCashReceived" class="form-control" value="{{ old('cash_received', $editingOrder?->cash_received ?? 0) }}">
+                                        <input type="number" step="0.01" min="0" name="cash_received" id="orderCashReceived" class="form-control" value="{{ old('cash_received', $editingOrder?->cash_received) }}">
                                     </div>
                                 </div>
                             </div>

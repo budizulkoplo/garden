@@ -116,7 +116,7 @@
                             </div>
                             <div class="col-md-3 form-group">
                                 <label for="productCostPrice">HPP / biaya modal</label>
-                                <input id="productCostPrice" name="cost_price" type="number" min="0" step="0.01" class="form-control" value="0">
+                                <input id="productCostPrice" name="cost_price" type="number" min="0" step="0.01" class="form-control">
                                 <small id="productCostHint" class="text-muted">Diisi manual untuk produk stok langsung.</small>
                             </div>
                             <div class="col-md-3 form-group" id="openingStockGroup">
@@ -324,7 +324,7 @@
                 document.getElementById('productOpeningStock').disabled = false;
                 document.getElementById('productStatusGroup').hidden = true;
                 document.getElementById('productUnit').value = 'pcs';
-                document.getElementById('productCostPrice').value = '0';
+                document.getElementById('productCostPrice').value = '';
                 costInput.readOnly = false;
                 costHint.textContent = 'Diisi manual untuk produk stok langsung.';
                 document.getElementById('productTrackStock').value = '1';

@@ -29,7 +29,7 @@
                             <div class="well well-sm">
                                 <div><strong>Estimasi HPP: <span id="hppPreview">Rp 0</span></strong></div>
                             </div>
-                            <div class="form-group"><label>Harga Jual</label><input type="number" step="0.01" name="selling_price" class="form-control" value="{{ old('selling_price', $editing?->selling_price ?? 0) }}"></div>
+                            <div class="form-group"><label>Harga Jual</label><input type="number" step="0.01" name="selling_price" class="form-control" value="{{ old('selling_price', $editing?->selling_price) }}"></div>
                             <button type="submit" class="btn btn-primary">{{ $editing ? 'Update Menu' : 'Simpan Menu' }}</button>
                             @if ($editing)
                                 <a href="{{ route('menu-items.index') }}" class="btn btn-white">Batal</a>

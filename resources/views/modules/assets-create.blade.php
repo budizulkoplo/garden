@@ -35,8 +35,8 @@
                                 <tbody id="assetTransactionItemsBody"></tbody>
                                 <tfoot>
                                     <tr><th colspan="3" class="text-right">Subtotal</th><th colspan="2"><input id="assetSubtotalDisplay" class="form-control text-right" value="0" readonly><input type="hidden" id="assetSubtotal" name="subtotal" value="0"></th><th></th></tr>
-                                    <tr><th colspan="2">PPN</th><th colspan="1"><input id="assetPpn" type="number" name="ppn" class="form-control text-right" value="0" min="0" step="0.01"></th><th>PPN</th><th><input id="assetPpnDisplay" class="form-control text-right" value="0" readonly></th><th></th></tr>
-                                    <tr><th colspan="3" class="text-right">Diskon</th><th colspan="2"><input id="assetDiscount" type="number" name="diskon" class="form-control text-right" value="0" min="0" step="0.01"></th><th></th></tr>
+                                    <tr><th colspan="2">PPN</th><th colspan="1"><input id="assetPpn" type="number" name="ppn" class="form-control text-right" min="0" step="0.01"></th><th>PPN</th><th><input id="assetPpnDisplay" class="form-control text-right" value="0" readonly></th><th></th></tr>
+                                    <tr><th colspan="3" class="text-right">Diskon</th><th colspan="2"><input id="assetDiscount" type="number" name="diskon" class="form-control text-right" min="0" step="0.01"></th><th></th></tr>
                                     <tr><th colspan="3" class="text-right">Grand Total</th><th colspan="2"><input id="assetGrandTotal" class="form-control text-right asset-grand-total" value="0" readonly></th><th></th></tr>
                                 </tfoot>
                             </table>
@@ -106,7 +106,7 @@
                         <td><select class="form-control input-sm" name="transactions[${index}][idkodetransaksi]" required><option value="">-- Pilih Kode --</option>${codeOptions()}</select></td>
                         <td><input class="form-control input-sm" name="transactions[${index}][description]" required></td>
                         <td><input class="form-control input-sm text-right item-qty" type="number" name="transactions[${index}][jml]" value="1" min="1" step="0.001" required></td>
-                        <td><input class="form-control input-sm text-right item-price" type="number" name="transactions[${index}][nominal]" value="0" min="0" step="0.01" required></td>
+                        <td><input class="form-control input-sm text-right item-price" type="number" name="transactions[${index}][nominal]" min="0" step="0.01" required></td>
                         <td><input class="form-control input-sm text-right item-total" value="0" readonly></td>
                         <td><button type="button" class="btn btn-xs btn-danger remove-transaction">×</button></td>
                     </tr>`);
@@ -123,7 +123,7 @@
                         <div class="row">
                             <div class="col-xs-6"><div class="form-group"><label>Tanggal Mulai Susut *</label><input class="form-control input-sm" type="date" name="assets[${index}][tanggal_mulai_susut]" value="${today}" required></div></div>
                             <div class="col-xs-6"><div class="form-group"><label>Umur Ekonomis (bulan) *</label><input class="form-control input-sm" type="number" name="assets[${index}][umur_ekonomis]" value="60" min="1" required></div></div>
-                            <div class="col-xs-6"><div class="form-group"><label>Nilai Residu</label><input class="form-control input-sm" type="number" name="assets[${index}][nilai_residu]" value="0" min="0" step="0.01"></div></div>
+                            <div class="col-xs-6"><div class="form-group"><label>Nilai Residu</label><input class="form-control input-sm" type="number" name="assets[${index}][nilai_residu]" min="0" step="0.01"></div></div>
                             <div class="col-xs-6"><div class="form-group"><label>Metode Penyusutan *</label><select class="form-control input-sm" name="assets[${index}][metode_penyusutan]" required><option value="garis_lurus">Garis Lurus</option><option value="saldo_menurun">Saldo Menurun</option></select></div></div>
                             <div class="col-xs-6"><div class="form-group"><label>Persentase Susut (%)</label><input class="form-control input-sm" type="number" name="assets[${index}][persentase_susut]" value="20" min="0" max="100" step="0.1"></div></div>
                             <div class="col-xs-6"><div class="form-group"><label>Harga Perolehan</label><input class="form-control input-sm text-right asset-price" value="0" readonly></div></div>

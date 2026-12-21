@@ -168,7 +168,7 @@
                                         <div class="col-sm-6">
                                             <div class="form-group">
                                                 <label>DP</label>
-                                                <input type="number" class="form-control" name="down_payment" value="0" min="0">
+                                                <input type="number" class="form-control" name="down_payment" min="0">
                                             </div>
                                         </div>
                                     </div>
@@ -197,11 +197,11 @@
                                     </div>
                                     <div class="form-group">
                                         <label>Diskon</label>
-                                        <input type="number" class="form-control" name="discount" value="0" min="0">
+                                        <input type="number" class="form-control" name="discount" min="0">
                                     </div>
                                     <div class="form-group">
                                         <label>Uang Diterima</label>
-                                        <input type="number" class="form-control" name="cash_received" id="cashReceived" value="0" min="0">
+                                        <input type="number" class="form-control" name="cash_received" id="cashReceived" min="0">
                                     </div>
                                     <div class="form-group">
                                         <label>Catatan</label>
