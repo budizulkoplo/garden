@@ -31,6 +31,7 @@ class ReportController extends Controller
     {
         $validated = $request->validate([
             'date' => ['nullable', 'date'],
+            'print' => ['nullable', 'in:recap'],
         ]);
         $date = Carbon::parse($validated['date'] ?? today()->toDateString());
         $dateValue = $date->toDateString();
@@ -194,7 +195,7 @@ class ReportController extends Controller
             ->where('payment_type', 'settlement')
             ->sum(fn (PosPreOrderPayment $payment) => (float) $payment->amount);
 
-        return view('modules.daily-report', [
+        $viewData = [
             'pageTitle' => 'Laporan Harian',
             'date' => $dateValue,
             'paymentMethodRows' => $paymentMethodRows,
@@ -211,7 +212,18 @@ class ReportController extends Controller
             'purchasesTotal' => $purchases->sum(fn (IngredientPurchase $purchase) => (float) $purchase->total),
             'supplierPaymentsTotal' => $supplierPayments->sum(fn (IngredientPurchasePayment $payment) => (float) $payment->amount),
             'operationalExpensesTotal' => $operationalExpenses->sum(fn (OperationalExpense $expense) => (float) $expense->amount),
-        ]);
+        ];
+
+        if (($validated['print'] ?? null) === 'recap') {
+            return view('modules.daily-report-recap', [
+                'pageTitle' => 'Cetak rekapan',
+                'date' => $dateValue,
+                'paymentMethodRows' => $paymentMethodRows,
+                'companyUnit' => \App\Models\CompanyUnit::query()->find($request->session()->get('company_unit_id')),
+            ]);
+        }
+
+        return view('modules.daily-report', $viewData);
     }
 
     public function monthly(Request $request): View

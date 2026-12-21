@@ -5,6 +5,10 @@
 @section('content')
     <div class="wrapper wrapper-content animated fadeInRight">
         @include('modules.partials.report-print')
+        <div class="daily-report-print-actions">
+            <button type="button" class="btn btn-default" onclick="window.print()"><i class="fa fa-print"></i> Cetak laporan</button>
+            <a class="btn btn-primary" href="{{ route('reports.daily', ['date' => $date, 'print' => 'recap']) }}" target="_blank" rel="noopener"><i class="fa fa-print"></i> Cetak rekapan</a>
+        </div>
         <div class="report-heading">
             <span>LAPORAN</span>
             <h2>Laporan Harian</h2>
@@ -160,6 +164,10 @@
         .report-metric{display:flex;flex-direction:column;gap:7px;padding:16px;margin-bottom:14px;border:1px solid #e6eee9;border-radius:10px;background:#fff}
         .report-metric small{color:#71827a}
         .report-metric strong{color:#065f46;font-size:18px}
+        .report-print-controls{display:none}
+        .daily-report-print-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 14px}
+        @media(max-width:600px){.daily-report-print-actions{justify-content:stretch;flex-direction:column}.daily-report-print-actions .btn{width:100%}}
+        @media print {.daily-report-print-actions{display:none!important}}
         @media(max-width:600px){.daily-report-filter{align-items:stretch;flex-direction:column}.daily-report-filter .form-group{width:100%}}
     </style>
 @endsection

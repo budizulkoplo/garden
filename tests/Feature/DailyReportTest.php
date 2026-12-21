@@ -139,6 +139,7 @@ class DailyReportTest extends TestCase
             ->assertSee('class="report-print-summary"', false)
             ->assertSee('Tanggal cetak')
             ->assertSee('Rincian Pembayaran Penjualan berdasarkan Metode')
+            ->assertSee('Cetak rekapan')
             ->assertSee('QRIS')
             ->assertSee('Belanja stok (faktur)')
             ->assertSee('Pembayaran supplier')
@@ -166,6 +167,16 @@ class DailyReportTest extends TestCase
             ->assertViewHas('supplierPaymentsTotal', 110.0)
             ->assertViewHas('operationalExpensesTotal', 25.0)
             ->assertViewHas('transactions', fn ($transactions) => $transactions->count() === 7);
+
+        $this->withSession($session)
+            ->get(route('reports.daily', ['date' => $date, 'print' => 'recap']))
+            ->assertOk()
+            ->assertSee('Rekapan Pembayaran')
+            ->assertSee('<title>Cetak rekapan</title>', false)
+            ->assertSee('onclick="window.print()"', false)
+            ->assertSee('POS · 1 transaksi')
+            ->assertSee('PO · 1 pembayaran')
+            ->assertSee('Total seluruh metode');
 
         $this->withSession($session)
             ->get(route('reports.daily', ['date' => Carbon::parse($date)->addDay()->toDateString()]))
