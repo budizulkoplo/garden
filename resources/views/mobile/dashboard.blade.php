@@ -95,13 +95,7 @@
                 <div class="mobile-row-copy">
                     <strong>{{ $order->order_number }} · {{ $order->customer_name }}</strong>
                     <small>{{ $order->pickup_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} · {{ ucfirst($order->status) }}</small>
-                    <small>
-                        @if ($order->order_type === 'custom')
-                            {{ $order->customItems->pluck('name')->implode(', ') ?: $order->title }}
-                        @else
-                            {{ $order->items->pluck('product_name')->implode(', ') }}
-                        @endif
-                    </small>
+                    <small>{{ $order->items->pluck('product_name')->concat($order->customItems->pluck('name'))->implode(', ') ?: $order->title }}</small>
                 </div>
                 <span class="mobile-pill {{ $order->payment_status === 'paid' ? 'is-paid' : 'is-pending' }}">{{ $order->payment_status === 'paid' ? 'Lunas' : ($order->payment_status === 'dp' ? 'DP' : 'Belum bayar') }}</span>
             </div>

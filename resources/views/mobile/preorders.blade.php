@@ -26,17 +26,15 @@
                 <div><small>Pembayaran</small><strong>{{ $paymentLabels[$order->payment_status] ?? ucfirst($order->payment_status) }}</strong></div>
             </div>
             <ul class="mobile-item-list">
-                @if ($order->order_type === 'custom')
-                    @forelse ($order->customItems as $item)
-                        <li><span>{{ $item->name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</span><strong>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</strong></li>
-                    @empty
-                        <li><span>{{ $order->title }}</span><strong>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</strong></li>
-                    @endforelse
-                @else
-                    @foreach ($order->items as $item)
-                        <li><span>{{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</span><strong>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</strong></li>
-                    @endforeach
+                @if ($order->items->isEmpty() && $order->customItems->isEmpty() && $order->order_type === 'custom')
+                    <li><span>{{ $order->title }}</span><strong>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</strong></li>
                 @endif
+                @foreach ($order->items as $item)
+                    <li><span>{{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</span><strong>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</strong></li>
+                @endforeach
+                @foreach ($order->customItems as $item)
+                    <li><span>{{ $item->name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</span><strong>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</strong></li>
+                @endforeach
             </ul>
             <div class="mobile-row">
                 <div class="mobile-row-copy"><strong>Total Rp {{ number_format((float) $order->total, 0, ',', '.') }}</strong><small>Sudah dibayar Rp {{ number_format((float) $order->amount_paid, 0, ',', '.') }}</small></div>

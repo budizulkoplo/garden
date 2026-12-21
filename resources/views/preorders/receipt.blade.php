@@ -52,6 +52,7 @@
         .section-title{margin:8px 0 4px;font-size:9px;font-weight:800}
         .item{padding:5px 0;border-bottom:1px dotted #b9c2bd;overflow-wrap:anywhere}
         .item-name{font-weight:700}
+        .reference-photo{display:block;width:100%;max-height:300px;object-fit:contain}
         .item-note{margin-top:2px;color:#52615a;white-space:pre-line}
         .item-calc{display:flex;justify-content:space-between;gap:4px;margin-top:3px;color:#37463f}
         .receipt-total{padding-top:6px;border-bottom:1px dashed #68756f}
@@ -104,25 +105,13 @@
 
         <section>
             <h2 class="section-title">Rincian pesanan</h2>
-            @if ($order->order_type === 'custom')
-                @forelse ($order->customItems as $item)
-                    <div class="item">
-                        <div class="item-name">{{ $item->name }}</div>
-                        @if ($item->description)<div class="item-note">{{ $item->description }}</div>@endif
-                        @if ($item->specifications)<div class="item-note">Spesifikasi: {{ $item->specifications }}</div>@endif
-                        <div class="item-calc">
-                            <span>{{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }} x Rp {{ number_format((float) $item->unit_price, 0, ',', '.') }}</span>
-                            <strong>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</strong>
-                        </div>
-                    </div>
-                @empty
-                    <div class="item">
-                        <div class="item-name">{{ $order->title }}</div>
-                        @if ($order->description)<div class="item-note">{{ $order->description }}</div>@endif
-                        @if ($order->specifications)<div class="item-note">Spesifikasi: {{ $order->specifications }}</div>@endif
-                        <div class="item-calc"><span>Estimasi pesanan</span><strong>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</strong></div>
-                    </div>
-                @endforelse
+            @if ($order->items->isEmpty() && $order->customItems->isEmpty() && $order->order_type === 'custom')
+                <div class="item">
+                    <div class="item-name">{{ $order->title }}</div>
+                    @if ($order->description)<div class="item-note">{{ $order->description }}</div>@endif
+                    @if ($order->specifications)<div class="item-note">Spesifikasi: {{ $order->specifications }}</div>@endif
+                    <div class="item-calc"><span>Estimasi pesanan</span><strong>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</strong></div>
+                </div>
             @else
                 @foreach ($order->items as $item)
                     <div class="item">
@@ -133,8 +122,26 @@
                         </div>
                     </div>
                 @endforeach
+                @foreach ($order->customItems as $item)
+                    <div class="item">
+                        <div class="item-name">{{ $item->name }}</div>
+                        @if ($item->description)<div class="item-note">{{ $item->description }}</div>@endif
+                        @if ($item->specifications)<div class="item-note">Spesifikasi: {{ $item->specifications }}</div>@endif
+                        <div class="item-calc">
+                            <span>{{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }} x Rp {{ number_format((float) $item->unit_price, 0, ',', '.') }}</span>
+                            <strong>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</strong>
+                        </div>
+                    </div>
+                @endforeach
             @endif
         </section>
+
+        @if ($order->reference_photo_path)
+            <section>
+                <h2 class="section-title">Foto contoh produk</h2>
+                <img class="reference-photo" src="{{ asset('storage/'.$order->reference_photo_path) }}" alt="Foto contoh produk pre-order">
+            </section>
+        @endif
 
         <section class="receipt-total">
             <div class="receipt-total-row"><span>Subtotal</span><span>Rp {{ number_format((float) $order->subtotal, 0, ',', '.') }}</span></div>

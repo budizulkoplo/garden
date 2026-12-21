@@ -43,24 +43,20 @@
                                 </div>
                             @endif
                             @forelse ($pickupNotifications as $order)
+                                @php
+                                    $pickupItemNames = $order->items->map(fn ($item) => $item->product_name.' × '.rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ','))
+                                        ->concat($order->customItems->map(fn ($item) => $item->name.' × '.rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',')));
+                                @endphp
                                 <div class="pickup-notification-row">
                                     <div>
                                         <strong>{{ $order->customer_name }}</strong>
                                         <span class="text-muted">{{ $order->customer_phone ?: 'Tanpa nomor telepon' }}</span>
                                         <small>{{ $order->order_number }} · {{ $order->pickup_at->format('d/m/Y H:i') }}</small>
                                         <small>
-                                            @if ($order->order_type === 'custom')
-                                                @if ($order->customItems->isNotEmpty())
-                                                    @foreach ($order->customItems as $item)
-                                                        {{ $item->name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}@if (! $loop->last), @endif
-                                                    @endforeach
-                                                @else
-                                                    Custom: {{ $order->title }}
-                                                @endif
+                                            @if ($order->items->isEmpty() && $order->customItems->isEmpty() && $order->order_type === 'custom')
+                                                Custom: {{ $order->title }}
                                             @else
-                                            @foreach ($order->items as $item)
-                                                {{ $item->product_name }} × {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}@if (! $loop->last), @endif
-                                            @endforeach
+                                                {{ $pickupItemNames->implode(', ') }}
                                             @endif
                                         </small>
                                         <small>Pembayaran: {{ $order->payment_status === 'dp' ? 'DP' : ($order->payment_status === 'paid' ? 'Lunas' : 'Belum DP') }} · Sisa Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</small>

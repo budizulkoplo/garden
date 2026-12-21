@@ -2,8 +2,18 @@
 @section('title', $pageTitle)
 @section('content')
 <div class="wrapper wrapper-content animated fadeInRight">
+    @include('modules.partials.report-print')
     <div class="report-heading"><span>LAPORAN</span><h2>Penjualan</h2><p>Omzet pre-order mengikuti tanggal DP/pelunasan. Material talangan tidak dihitung sebagai omzet.</p></div>
     @include('modules.partials.report-period-filter')
+    <table class="report-print-summary">
+        <thead><tr><th colspan="2">Ringkasan laporan</th></tr><tr><th>Jenis</th><th>Nilai</th></tr></thead>
+        <tbody>
+            <tr><td>Transaksi / pembayaran</td><td>{{ number_format($salesCount) }}</td></tr>
+            <tr><td>Omzet kotor</td><td>Rp {{ number_format($grossSales, 0, ',', '.') }}</td></tr>
+            <tr><td>Diskon</td><td>Rp {{ number_format($salesDiscount, 0, ',', '.') }}</td></tr>
+            <tr><td>Penjualan bersih</td><td>Rp {{ number_format($salesTotal, 0, ',', '.') }}</td></tr>
+        </tbody>
+    </table>
     <div class="row">
         <div class="col-md-3"><div class="report-metric"><small>Transaksi / pembayaran</small><strong>{{ number_format($salesCount) }}</strong></div></div>
         <div class="col-md-3"><div class="report-metric"><small>Omzet kotor</small><strong>Rp {{ number_format($grossSales, 0, ',', '.') }}</strong></div></div>

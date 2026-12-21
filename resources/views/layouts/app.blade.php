@@ -20,6 +20,19 @@
         @media (prefers-reduced-motion: reduce) { .garden-navigation-loading, .garden-navigation-loading__card { transition: none; } .garden-navigation-loading__bar { animation-duration: 2.5s; } }
     </style>
 
+    <style>
+        body.garden-counter-workspace:not(.garden-counter-sidebar-open) .navbar-static-side { display:none!important; }
+        body.garden-counter-workspace:not(.garden-counter-sidebar-open) #page-wrapper { margin-left:0!important; }
+        body.garden-counter-workspace.garden-counter-sidebar-open .navbar-static-side { display:block!important; z-index:2200; }
+        body.garden-counter-workspace.garden-counter-sidebar-open #page-wrapper { margin-left:220px!important; }
+        body.garden-counter-workspace #wrapper { min-width:0; overflow-x:hidden; }
+        body.garden-counter-workspace .wrapper-content { padding-right:8px; padding-left:8px; }
+        @media (max-width:767px) {
+            body.garden-counter-workspace.garden-counter-sidebar-open #page-wrapper { margin-left:0!important; }
+            body.garden-counter-workspace.garden-counter-sidebar-open .navbar-static-side { width:220px!important; box-shadow:8px 0 24px rgba(0,0,0,.16); }
+        }
+    </style>
+
     <link rel="stylesheet" href="{!! asset('css/vendor.css') !!}" />
     <link rel="stylesheet" href="{!! asset('css/app.css') !!}" />
     <link rel="stylesheet" href="{{ asset('css/theme-emerald.css') . '?v=' . filemtime(public_path('css/theme-emerald.css')) }}" />
@@ -29,7 +42,7 @@
     <link rel="stylesheet" href="{{ asset('css/plugins/sweetalert/sweetalert.css') }}" />
 
 </head>
-<body>
+<body class="{{ request()->routeIs('pos.index', 'preorders.index', 'preorders.create', 'preorders.edit') ? 'garden-counter-workspace' : '' }}">
 
   <div id="gardenNavigationLoading" class="garden-navigation-loading" role="status" aria-live="polite" aria-hidden="true">
       <div class="garden-navigation-loading__card">
@@ -369,6 +382,7 @@
 
 @section('scripts')
 @show
+<script src="{{ asset('js/money-input-format.js') . '?v=' . filemtime(public_path('js/money-input-format.js')) }}"></script>
 
 </body>
 </html>

@@ -2,34 +2,26 @@
     $isEdit = isset($order);
     $orderType = $isEdit ? $order->order_type : old('order_type', 'product');
     $customerMode = $isEdit ? null : old('customer_mode', 'new');
-    $defaultItems = $isEdit && $orderType === 'product'
+    $defaultItems = $isEdit
         ? $order->items->map(fn ($item) => ['product_id' => $item->product_id, 'quantity' => $item->quantity])->values()->all()
         : [];
     $initialItems = old('items', $defaultItems);
     $defaultCustomItems = [];
-    if ($isEdit && $orderType === 'custom') {
-        $defaultCustomItems = $order->customItems->isNotEmpty()
-            ? $order->customItems->map(fn ($item) => [
-                'name' => $item->name,
-                'description' => $item->description,
-                'specifications' => $item->specifications,
-                'quantity' => $item->quantity,
-                'unit_price' => $item->unit_price,
-            ])->values()->all()
-            : [[
-                'name' => $order->title,
-                'description' => $order->description,
-                'specifications' => $order->specifications,
-                'quantity' => 1,
-                'unit_price' => $order->subtotal,
-            ]];
-    } elseif (! $isEdit) {
+    if ($isEdit && $order->customItems->isNotEmpty()) {
+        $defaultCustomItems = $order->customItems->map(fn ($item) => [
+            'name' => $item->name,
+            'description' => $item->description,
+            'specifications' => $item->specifications,
+            'quantity' => $item->quantity,
+            'unit_price' => $item->unit_price,
+        ])->values()->all();
+    } elseif ($isEdit && $orderType === 'custom') {
         $defaultCustomItems = [[
-            'name' => '',
-            'description' => '',
-            'specifications' => '',
+            'name' => $order->title,
+            'description' => $order->description,
+            'specifications' => $order->specifications,
             'quantity' => 1,
-            'unit_price' => '',
+            'unit_price' => $order->subtotal,
         ]];
     }
     $initialCustomItems = old('custom_items', $defaultCustomItems);
@@ -86,13 +78,18 @@
                 <div class="ibox-content">
                     <form method="POST" action="{{ $isEdit ? route('preorders.update', $order) : route('preorders.store') }}"
                         id="preorderPosForm" class="preorder-pos-form" data-mode="{{ $isEdit ? 'edit' : 'create' }}"
-                        data-order-type="{{ $orderType }}" data-paid="{{ $isEdit ? (float)$order->amount_paid : 0 }}">
+                        data-order-type="{{ $orderType }}" data-paid="{{ $isEdit ? (float)$order->amount_paid : 0 }}"
+                        enctype="multipart/form-data">
                         @csrf
                         @if($isEdit)
                             @method('PUT')
                         @else
                             <input type="hidden" name="order_type" id="preorderOrderType" value="{{ $orderType }}">
                             <input type="hidden" name="customer_mode" id="preorderCustomerMode" value="{{ $customerMode }}">
+                        @endif
+                        @if($isEdit)
+                            <input type="hidden" name="replace_items" value="1">
+                            <input type="hidden" name="replace_custom_items" value="1">
                         @endif
 
                         <div class="preorder-left-column">
@@ -104,15 +101,23 @@
                                     </div>
                                     <label for="preorderPickupAt">Tanggal dan waktu</label>
                                     <input id="preorderPickupAt" type="datetime-local" name="pickup_at" class="form-control" required value="{{ $pickupValue }}">
+                                    <div class="form-group m-t-sm">
+                                        <label for="preorderReferencePhoto">Foto contoh produk (opsional)</label>
+                                        <input id="preorderReferencePhoto" type="file" name="reference_photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                                        <small class="text-muted">Format JPG, PNG, atau WebP, maksimal 5 MB.</small>
+                                        @if($isEdit && $order->reference_photo_path)
+                                            <div class="m-t-xs"><a href="{{ asset('storage/'.$order->reference_photo_path) }}" target="_blank" rel="noopener">Lihat foto yang tersimpan</a></div>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 <div class="pos-mode-control">
-                                    <span class="pos-section-label">{{ $isEdit ? 'Jenis pesanan' : 'Pilih jenis pesanan' }}</span>
+                                    <span class="pos-section-label">{{ $isEdit ? 'Jenis item' : 'Pilih jenis item' }}</span>
                                     <div class="sale-mode-switch preorder-type-switch" role="tablist" aria-label="Jenis pre-order">
-                                        <button type="button" class="sale-mode-option" data-preorder-type="product" @disabled($isEdit)>
+                                        <button type="button" class="sale-mode-option" data-preorder-type="product">
                                             <i class="fa fa-shopping-basket"></i><span>Produk</span>
                                         </button>
-                                        <button type="button" class="sale-mode-option" data-preorder-type="custom" @disabled($isEdit)>
+                                        <button type="button" class="sale-mode-option" data-preorder-type="custom">
                                             <i class="fa fa-calendar-plus-o"></i><span>Pesanan khusus</span>
                                         </button>
                                     </div>
@@ -120,7 +125,7 @@
 
                                 <section id="preorderProductPanel" class="sale-mode-panel" @if($orderType === 'custom') hidden @endif>
                                     <div class="pos-panel-heading preorder-catalog-heading">
-                                        <div><strong>Pilih produk</strong><small>Tekan produk untuk memasukkannya ke order.</small></div>
+                                        <div><strong>Pilih produk</strong><small>Produk dan pesanan khusus dapat digabung dalam satu pre-order.</small></div>
                                         <input id="preorderProductSearch" type="search" class="form-control" placeholder="Cari produk..." aria-label="Cari produk">
                                     </div>
                                     <div id="preorderCategoryTabs" class="preorder-category-tabs"></div>
@@ -157,19 +162,19 @@
                                                     <button type="button" data-discount-type="percent">%</button>
                                                 </div>
                                                 <label for="preorderDiscount" class="sr-only">Nilai diskon</label>
-                                                <input id="preorderDiscount" name="discount" type="number" min="0" step="0.01" value="{{ $discountValue }}" class="form-control" placeholder="Jumlah diskon">
+                                                <input id="preorderDiscount" name="discount" type="number" data-format-money min="0" step="0.01" value="{{ $discountValue }}" class="form-control" placeholder="Jumlah diskon">
                                             </div>
                                         </div>
 
                                         <div class="form-group">
                                             <label for="preorderMaterialTalangan">Material talangan (Rp)</label>
-                                            <input id="preorderMaterialTalangan" name="material_talangan" type="number" min="0" step="0.01" value="{{ $materialTalangan }}" class="form-control">
+                                            <input id="preorderMaterialTalangan" name="material_talangan" type="number" data-format-money min="0" step="0.01" value="{{ $materialTalangan }}" class="form-control">
                                         </div>
 
                                         @if(!$isEdit)
                                             <div class="form-group preorder-down-payment-group" id="preorderDownPaymentGroup">
                                                 <label for="preorderDownPayment">DP / pembayaran penuh (Rp)</label>
-                                                <input id="preorderDownPayment" name="down_payment" type="number" min="0" step="0.01" value="{{ old('down_payment', 0) }}" class="form-control">
+                                                <input id="preorderDownPayment" name="down_payment" type="number" data-format-money min="0" step="0.01" value="{{ old('down_payment', 0) }}" class="form-control">
                                             </div>
                                             <div class="form-group" id="preorderDownPaymentMethodGroup" hidden>
                                                 <label>Metode pembayaran DP</label>
@@ -296,8 +301,8 @@
 </div>
 
 <style>
-.preorder-pos-page{max-width:1680px;margin:0 auto;padding-top:20px}
-.preorder-pos-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px}
+.preorder-pos-page{max-width:none;margin:0;padding-top:8px}
+.preorder-pos-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
 .preorder-pos-heading h2{margin:8px 0 0;color:#173b31;font-size:22px;font-weight:800}
 .preorder-back-link{color:#07845f;font-size:12px;font-weight:700}
 .preorder-order-number{padding:9px 13px;border:1px solid #dce9e3;border-radius:10px;background:#fff;color:#315b4a;font-size:12px;font-weight:700}
@@ -306,7 +311,7 @@
 .preorder-pos-page .pos-layout>.col-lg-8{width:100%;padding:0;float:none}
 .preorder-pos-page .pos-layout>.col-lg-8>.ibox{margin:0;border:0;background:transparent;box-shadow:none}
 .preorder-pos-page .pos-layout>.col-lg-8>.ibox>.ibox-title{display:none!important}
-.preorder-pos-page .pos-layout>.col-lg-8>.ibox>.ibox-content{padding:18px;border:1px solid #e5eee9;border-radius:16px;background:#f8fbfa}
+.preorder-pos-page .pos-layout>.col-lg-8>.ibox>.ibox-content{padding:0;border:0;border-radius:0;background:transparent}
 .preorder-pos-form{display:flex;width:100%;max-width:100%;min-width:0;align-items:stretch;gap:14px;box-sizing:border-box}
 .preorder-left-column{display:flex;width:calc(74% - 7px);min-width:0;flex:0 0 calc(74% - 7px);flex-direction:column;gap:14px}
 .preorder-catalog-column{display:flex;min-width:0;flex-direction:column;gap:14px}
@@ -483,6 +488,23 @@
     .preorder-pos-form .preorder-order-summary{gap:0}
     .preorder-submit-panel .btn{min-height:50px}
 }
+@media(min-width:768px){
+    .preorder-pos-form{gap:12px}
+    .preorder-left-column{width:calc(70% - 6px)!important;max-width:calc(70% - 6px)!important;flex:0 0 calc(70% - 6px)!important}
+    .preorder-order-column{width:calc(30% - 6px)!important;max-width:calc(30% - 6px)!important;flex:0 0 calc(30% - 6px)!important}
+    .preorder-pos-form .sale-mode-panel{height:auto;min-height:0;max-height:calc(100vh - 280px)}
+    .preorder-pos-form .pos-product-grid{height:auto;max-height:calc(100vh - 360px);flex:0 1 auto;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
+    .preorder-pos-form .pos-product-card{min-height:158px}
+    .preorder-pos-form .pos-product-card img,.preorder-pos-form .pos-product-placeholder{height:86px}
+    .preorder-pos-form .form-control:not(.sr-only){min-height:42px}
+    .preorder-pos-form textarea.form-control:not(.sr-only){min-height:72px}
+    .preorder-pos-form .sale-mode-option,.preorder-checkout-fields button{min-height:44px}
+}
+@media(max-width:900px) and (min-width:768px){
+    .preorder-left-column{width:calc(62% - 6px)!important;max-width:calc(62% - 6px)!important;flex-basis:calc(62% - 6px)!important}
+    .preorder-order-column{width:calc(38% - 6px)!important;max-width:calc(38% - 6px)!important;flex-basis:calc(38% - 6px)!important}
+    .preorder-cart-list table{min-width:300px!important}
+}
 </style>
 
 <script>
@@ -564,15 +586,12 @@
 
     function calculateTotals() {
         let subtotal = 0;
-        if (activeType === 'custom') {
-            subtotal = customItems.reduce((sum, item) =>
-                sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0);
-        } else {
-            selected.forEach((quantity, id) => {
-                const product = findProduct(id);
-                if (product) subtotal += product.price * quantity;
-            });
-        }
+        selected.forEach((quantity, id) => {
+            const product = findProduct(id);
+            if (product) subtotal += product.price * quantity;
+        });
+        subtotal += customItems.reduce((sum, item) =>
+            sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0);
         const discountInput = Math.max(0, Number(document.getElementById('preorderDiscount').value) || 0);
         const discount = document.getElementById('preorderDiscountType').value === 'percent'
             ? subtotal * Math.min(discountInput, 100) / 100
@@ -602,7 +621,7 @@
                     </div>
                     <div class="form-group">
                         <label>Harga satuan (Rp)</label>
-                        <input type="number" name="custom_items[${index}][unit_price]" class="form-control" min="0.01" step="0.01" value="${escapeHtml(item.unit_price)}" data-custom-field data-custom-property="unit_price" required>
+                        <input type="number" name="custom_items[${index}][unit_price]" class="form-control" data-format-money min="0.01" step="0.01" value="${escapeHtml(item.unit_price)}" data-custom-field data-custom-property="unit_price" required>
                     </div>
                     <div class="form-group">
                         <label>Deskripsi</label>
@@ -616,42 +635,39 @@
             </article>
         `).join('');
         customItemsContainer.querySelectorAll('[data-custom-field]').forEach((field) => {
-            field.disabled = activeType !== 'custom';
+            field.disabled = false;
+            field.required = activeType === 'custom';
         });
     }
 
     function renderCart() {
-        const rows = activeType === 'custom'
-            ? []
-            : Array.from(selected.entries()).filter(([id]) => findProduct(id));
-        if (activeType === 'custom') {
-            cartItems.innerHTML = customItems.map((item, index) => {
-                const quantity = Number(item.quantity) || 0;
-                const price = Number(item.unit_price) || 0;
-                return `<tr data-cart-custom-index="${index}">
-                    <td><input type="text" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.name)}" maxlength="255" data-cart-custom-property="name" data-custom-index="${index}" aria-label="Nama pesanan khusus ${index + 1}" required></td>
-                    <td><input type="number" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.unit_price)}" min="0.01" step="0.01" data-cart-custom-property="unit_price" data-custom-index="${index}" aria-label="Harga pesanan khusus ${index + 1}" required></td>
-                    <td><input type="number" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.quantity ?? 1)}" min="0.001" step="0.001" data-cart-custom-property="quantity" data-custom-index="${index}" aria-label="Jumlah pesanan khusus ${index + 1}" required></td>
-                    <td data-custom-line-subtotal>${money(price * quantity)}</td>
-                    <td><button type="button" class="preorder-remove-item" data-remove-custom-item="${index}" aria-label="Hapus pesanan khusus ${index + 1}"><i class="fa fa-trash"></i></button></td>
-                </tr>`;
-            }).join('');
-        } else {
-            cartItems.innerHTML = rows.map(([id, quantity], index) => {
-                const product = findProduct(id);
-                const max = !editMode && product.trackStock ? `max="${escapeHtml(product.available)}"` : '';
-                return `<tr data-selected-product="${product.id}">
-                    <td>${escapeHtml(product.name)}</td>
-                    <td>${money(product.price)}</td>
-                    <td><input class="form-control pos-cart-quantity" type="number" name="items[${index}][quantity]" min="0.001" step="0.001" ${max} value="${escapeHtml(quantity)}" aria-label="Jumlah ${escapeHtml(product.name)}"><input type="hidden" name="items[${index}][product_id]" value="${product.id}"></td>
-                    <td>${money(product.price * quantity)}</td>
-                    <td><button type="button" class="preorder-remove-item" data-remove-product="${product.id}" aria-label="Hapus ${escapeHtml(product.name)}"><i class="fa fa-trash"></i></button></td>
-                </tr>`;
-            }).join('');
-        }
-        const emptyCart = activeType === 'product' ? rows.length === 0 : customItems.length === 0;
+        const rows = Array.from(selected.entries()).filter(([id]) => findProduct(id));
+        const productRows = rows.map(([id, quantity], index) => {
+            const product = findProduct(id);
+            const max = !editMode && product.trackStock ? `max="${escapeHtml(product.available)}"` : '';
+            return `<tr data-selected-product="${product.id}">
+                <td>${escapeHtml(product.name)}</td>
+                <td>${money(product.price)}</td>
+                <td><input class="form-control pos-cart-quantity" type="number" name="items[${index}][quantity]" min="0.001" step="0.001" ${max} value="${escapeHtml(quantity)}" aria-label="Jumlah ${escapeHtml(product.name)}"><input type="hidden" name="items[${index}][product_id]" value="${product.id}"></td>
+                <td>${money(product.price * quantity)}</td>
+                <td><button type="button" class="preorder-remove-item" data-remove-product="${product.id}" aria-label="Hapus ${escapeHtml(product.name)}"><i class="fa fa-trash"></i></button></td>
+            </tr>`;
+        }).join('');
+        const customRows = customItems.map((item, index) => {
+            const quantity = Number(item.quantity) || 0;
+            const price = Number(item.unit_price) || 0;
+            return `<tr data-cart-custom-index="${index}">
+                <td><input type="text" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.name)}" maxlength="255" data-cart-custom-property="name" data-custom-index="${index}" aria-label="Nama pesanan khusus ${index + 1}"></td>
+                <td><input type="number" class="form-control preorder-cart-custom-input" data-format-money value="${escapeHtml(item.unit_price)}" min="0.01" step="0.01" data-cart-custom-property="unit_price" data-custom-index="${index}" aria-label="Harga pesanan khusus ${index + 1}"></td>
+                <td><input type="number" class="form-control preorder-cart-custom-input" value="${escapeHtml(item.quantity ?? 1)}" min="0.001" step="0.001" data-cart-custom-property="quantity" data-custom-index="${index}" aria-label="Jumlah pesanan khusus ${index + 1}"></td>
+                <td data-custom-line-subtotal>${money(price * quantity)}</td>
+                <td><button type="button" class="preorder-remove-item" data-remove-custom-item="${index}" aria-label="Hapus pesanan khusus ${index + 1}"><i class="fa fa-trash"></i></button></td>
+            </tr>`;
+        }).join('');
+        cartItems.innerHTML = productRows + customRows;
+        const emptyCart = rows.length === 0 && customItems.length === 0;
         const emptyCartMessage = document.getElementById('preorderEmptyCart');
-        emptyCartMessage.textContent = activeType === 'custom' ? 'Belum ada pesanan khusus.' : 'Keranjang masih kosong.';
+        emptyCartMessage.textContent = 'Keranjang masih kosong.';
         emptyCartMessage.hidden = !emptyCart;
         cartItems.closest('table').hidden = emptyCart;
         updateTotals();
@@ -671,9 +687,7 @@
             downPaymentMethod.disabled = downPayment <= 0;
             downPaymentMethod.required = downPayment > 0;
         }
-        document.getElementById('preorderSubmit').disabled = activeType === 'product'
-            ? selected.size === 0
-            : customItems.length === 0;
+        document.getElementById('preorderSubmit').disabled = selected.size === 0 && customItems.length === 0;
     }
 
     function setOrderType(type) {
@@ -682,7 +696,8 @@
         productPanel.hidden = type !== 'product';
         customPanel.hidden = type !== 'custom';
         customPanel.querySelectorAll('[data-custom-field]').forEach((field) => {
-            field.disabled = type !== 'custom';
+            field.disabled = false;
+            field.required = type === 'custom';
         });
         document.getElementById('preorderAddCustomItem').disabled = type !== 'custom';
         renderCustomItems();
@@ -838,7 +853,7 @@
     });
     typeButtons.forEach((button) => {
         button.addEventListener('click', () => {
-            if (!editMode) setOrderType(button.dataset.preorderType);
+            setOrderType(button.dataset.preorderType);
         });
     });
     document.querySelectorAll('[data-customer-mode]').forEach((button) => {
@@ -888,14 +903,22 @@
         const payableTotal = total;
         const discountInput = Math.max(0, Number(document.getElementById('preorderDiscount').value) || 0);
         const discountType = document.getElementById('preorderDiscountType').value;
-        if (activeType === 'product' && selected.size === 0) {
+        if (selected.size === 0 && customItems.length === 0) {
             event.preventDefault();
-            showError('Tambahkan minimal satu produk ke order.');
+            showError('Tambahkan minimal satu produk atau pesanan khusus.');
             return;
         }
-        if (activeType === 'custom' && customItems.length === 0) {
+        const incompleteCustomItem = customItems.find((item) =>
+            !String(item.name || '').trim()
+            || !String(item.description || '').trim()
+            || !String(item.specifications || '').trim()
+            || !(Number(item.quantity) > 0)
+            || !(Number(item.unit_price) > 0)
+        );
+        if (incompleteCustomItem) {
             event.preventDefault();
-            showError('Tambahkan minimal satu pesanan khusus.');
+            setOrderType('custom');
+            showError('Lengkapi nama, deskripsi, spesifikasi, jumlah, dan harga untuk setiap pesanan khusus.');
             return;
         }
         if (!editMode && customerMode === 'existing' && !customerIdField.value) {
@@ -934,6 +957,9 @@
             return;
         }
 
+        if (!editMode && productTypeField) {
+            productTypeField.value = selected.size > 0 ? 'product' : 'custom';
+        }
         submissionStarted = true;
         submitButton.disabled = true;
         submitButton.classList.add('is-submitting');

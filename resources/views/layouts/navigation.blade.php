@@ -148,6 +148,7 @@
                         </a>
                         <ul class="dropdown-menu animated fadeInRight m-t-xs">
                             <li><a class="dropdown-item" href="{{ route('dashboard') }}">Dashboard</a></li>
+                            <li><a class="dropdown-item" href="{{ route('password.edit') }}">Ubah password</a></li>
                             <li class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{{ route('logout') }}" onclick="return confirm('Akhiri waktu shift sekarang? Rekap transaksi harian selama shift Anda akan dikirim melalui WhatsApp.')">Logout</a></li>
                         </ul>
@@ -257,6 +258,15 @@
         }
 
         function applyPreference() {
+            if (document.body.classList.contains('garden-counter-workspace')) {
+                document.body.classList.remove('mini-navbar', 'garden-counter-sidebar-open');
+                const toggleButton = document.querySelector('.navbar-minimalize');
+                if (toggleButton) {
+                    toggleButton.setAttribute('aria-expanded', 'false');
+                }
+                return;
+            }
+
             if (window.innerWidth < desktopBreakpoint) {
                 return;
             }
@@ -283,7 +293,20 @@
             const target = event.target instanceof Element
                 ? event.target.closest('.navbar-minimalize')
                 : null;
-            if (!target || window.innerWidth < desktopBreakpoint) {
+            if (!target) {
+                return;
+            }
+
+            if (document.body.classList.contains('garden-counter-workspace')) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const isOpen = document.body.classList.toggle('garden-counter-sidebar-open');
+                document.body.classList.remove('mini-navbar');
+                target.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                return;
+            }
+
+            if (window.innerWidth < desktopBreakpoint) {
                 return;
             }
 

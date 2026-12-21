@@ -46,6 +46,8 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
 
     Route::get('/', [DashboardController::class, 'index'])->name('main');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/ubah-password', [AuthController::class, 'editPassword'])->name('password.edit');
+    Route::post('/ubah-password', [AuthController::class, 'updatePassword'])->name('password.update');
 
     Route::get('/master-customer', [ModuleController::class, 'customers'])->name('customers.index');
     Route::post('/master-customer', [ModuleController::class, 'storeCustomer'])->name('customers.store');

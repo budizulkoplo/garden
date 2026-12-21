@@ -13,6 +13,7 @@
                         @if ($errors->any()) <div class="alert alert-danger">{{ $errors->first() }}</div> @endif
                         <form method="POST" action="{{ route('pos.store') }}" id="posForm">
                             @csrf
+                        <div class="pos-left-column">
                             <div class="pos-catalog-column">
                             <div class="pos-mode-control">
                                 <span class="pos-section-label">Pilih jenis item untuk ditambahkan</span>
@@ -82,7 +83,7 @@
                                     </div>
                                     <div class="col-sm-6 form-group">
                                         <label for="customEstimatedPrice">Harga satuan (Rp)</label>
-                                        <input id="customEstimatedPrice" type="number" min="0.01" step="0.01" class="form-control" disabled>
+                                        <input id="customEstimatedPrice" type="number" data-format-money min="0.01" step="0.01" class="form-control" disabled>
                                     </div>
                                     <div class="col-sm-4 form-group">
                                         <label for="customItemQuantity">Jumlah</label>
@@ -100,6 +101,46 @@
                                 <button type="button" id="addCustomItem" class="btn btn-primary btn-block"><i class="fa fa-plus"></i> Tambahkan item custom</button>
                             </div>
 
+                            </div>
+
+                            <section class="pos-payment-column">
+                            <div class="row" id="posCheckoutFields">
+                                <div class="col-md-12 form-group" id="directPaymentFields">
+                                    <label>Metode pembayaran</label>
+                                    <select name="payment_method" id="paymentMethod" class="sr-only" required>
+                                        <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
+                                    </select>
+                                    <div class="payment-method-buttons" role="tablist" aria-label="Metode pembayaran">
+                                        <button type="button" class="is-active" data-payment-method="cash"><i class="fa fa-money"></i><span>Tunai</span></button>
+                                        <button type="button" data-payment-method="transfer"><i class="fa fa-exchange"></i><span>Transfer</span></button>
+                                        <button type="button" data-payment-method="card"><i class="fa fa-credit-card"></i><span>Kartu</span></button>
+                                        <button type="button" data-payment-method="qris"><i class="fa fa-qrcode"></i><span>QRIS</span></button>
+                                        <button type="button" data-payment-method="ewallet"><i class="fa fa-mobile"></i><span>E-wallet</span></button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 form-group" id="discountGroup">
+                                    <label>Diskon</label>
+                                    <select name="discount_type" id="discountType" class="sr-only">
+                                        <option value="amount">Nominal (Rp)</option>
+                                        <option value="percent">Persentase (%)</option>
+                                    </select>
+                                    <div class="discount-type-buttons" role="tablist" aria-label="Jenis diskon">
+                                        <button type="button" class="is-active" data-discount-type="amount">Rp</button>
+                                        <button type="button" data-discount-type="percent">%</button>
+                                    </div>
+                                    <label for="discount" id="discountValueLabel" class="sr-only">Diskon (Rp)</label>
+                                    <input name="discount" id="discount" type="number" data-format-money min="0" step="0.01" value="0" class="form-control m-t-xs" placeholder="Jumlah diskon">
+                                </div>
+                                <div class="col-md-6 form-group">
+                                    <label for="materialTalangan">Material talangan (Rp)</label>
+                                    <input name="material_talangan" id="materialTalangan" type="number" data-format-money min="0" step="0.01" value="0" class="form-control">
+                                </div>
+                                <div class="col-md-6 form-group" id="cashReceivedGroup">
+                                    <label for="amountReceived">Uang diterima (Rp)</label>
+                                    <input name="amount_received" id="amountReceived" type="number" data-format-money min="0" step="0.01" value="0" class="form-control">
+                                </div>
+                            </div>
+                            </section>
                             </div>
 
                             <aside class="pos-order-column">
@@ -144,45 +185,6 @@
                                 </div>
                             </div>
                             </aside>
-
-                            <section class="pos-payment-column">
-                            <div class="row" id="posCheckoutFields">
-                                <div class="col-md-12 form-group" id="directPaymentFields">
-                                    <label>Metode pembayaran</label>
-                                    <select name="payment_method" id="paymentMethod" class="sr-only" required>
-                                        <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
-                                    </select>
-                                    <div class="payment-method-buttons" role="tablist" aria-label="Metode pembayaran">
-                                        <button type="button" class="is-active" data-payment-method="cash"><i class="fa fa-money"></i><span>Tunai</span></button>
-                                        <button type="button" data-payment-method="transfer"><i class="fa fa-exchange"></i><span>Transfer</span></button>
-                                        <button type="button" data-payment-method="card"><i class="fa fa-credit-card"></i><span>Kartu</span></button>
-                                        <button type="button" data-payment-method="qris"><i class="fa fa-qrcode"></i><span>QRIS</span></button>
-                                        <button type="button" data-payment-method="ewallet"><i class="fa fa-mobile"></i><span>E-wallet</span></button>
-                                    </div>
-                                </div>
-                                <div class="col-md-6 form-group" id="discountGroup">
-                                    <label>Diskon</label>
-                                    <select name="discount_type" id="discountType" class="sr-only">
-                                        <option value="amount">Nominal (Rp)</option>
-                                        <option value="percent">Persentase (%)</option>
-                                    </select>
-                                    <div class="discount-type-buttons" role="tablist" aria-label="Jenis diskon">
-                                        <button type="button" class="is-active" data-discount-type="amount">Rp</button>
-                                        <button type="button" data-discount-type="percent">%</button>
-                                    </div>
-                                    <label for="discount" id="discountValueLabel" class="sr-only">Diskon (Rp)</label>
-                                    <input name="discount" id="discount" type="number" min="0" step="0.01" value="0" class="form-control m-t-xs" placeholder="Jumlah diskon">
-                                </div>
-                                <div class="col-md-6 form-group">
-                                    <label for="materialTalangan">Material talangan (Rp)</label>
-                                    <input name="material_talangan" id="materialTalangan" type="number" min="0" step="0.01" value="0" class="form-control">
-                                </div>
-                                <div class="col-md-6 form-group" id="cashReceivedGroup">
-                                    <label for="amountReceived">Uang diterima (Rp)</label>
-                                    <input name="amount_received" id="amountReceived" type="number" min="0" step="0.01" value="0" class="form-control">
-                                </div>
-                            </div>
-                            </section>
                         </form>
                     </div>
                 </div>
@@ -208,7 +210,7 @@
                         <div class="pickup-order-list" id="pickupOrderList">
                             @forelse($pickupOrders as $pickupOrder)
                                 <button type="button" class="pickup-order-option" data-pickup-order="{{ $pickupOrder->id }}" data-action="{{ route('preorders.status', $pickupOrder) }}" data-search="{{ strtolower($pickupOrder->order_number.' '.$pickupOrder->customer_name.' '.$pickupOrder->customer_phone) }}" data-balance="{{ (float)$pickupOrder->balance_due }}" data-label="{{ $pickupOrder->order_number }} · {{ $pickupOrder->customer_name }}">
-                                    <strong><i class="fa fa-file-text-o"></i> {{ $pickupOrder->order_number }}</strong><span><i class="fa fa-user"></i> {{ $pickupOrder->customer_name }} - <i class="fa fa-clock-o"></i> {{ $pickupOrder->pickup_at->format('d/m/Y H:i') }}</span><small><i class="fa fa-cubes"></i> {{ $pickupOrder->order_type === 'custom' && $pickupOrder->customItems->isNotEmpty() ? $pickupOrder->customItems->map(fn($item) => $item->name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') : ($pickupOrder->items->map(fn($item) => $item->product_name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->implode(', ') ?: $pickupOrder->title) }} - <i class="fa fa-credit-card"></i> Sisa Rp {{ number_format((float)$pickupOrder->balance_due,0,',','.') }}</small>
+                                    <strong><i class="fa fa-file-text-o"></i> {{ $pickupOrder->order_number }}</strong><span><i class="fa fa-user"></i> {{ $pickupOrder->customer_name }} - <i class="fa fa-clock-o"></i> {{ $pickupOrder->pickup_at->format('d/m/Y H:i') }}</span><small><i class="fa fa-cubes"></i> {{ $pickupOrder->items->map(fn($item) => $item->product_name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),','))->concat($pickupOrder->customItems->map(fn($item) => $item->name.' x '.rtrim(rtrim(number_format((float)$item->quantity,3,',','.'),'0'),',')))->implode(', ') ?: $pickupOrder->title }} - <i class="fa fa-credit-card"></i> Sisa Rp {{ number_format((float)$pickupOrder->balance_due,0,',','.') }}</small>
                                 </button>
                             @empty
                                 <p class="text-muted" id="pickupOrderEmpty">Tidak ada pre-order siap diambil.</p>
@@ -221,7 +223,7 @@
                             <input type="hidden" name="return_to" value="pos">
                             <div class="pickup-selected-order" id="pickupSelectedOrder"></div>
                             <label for="pickupPaymentMethod">Metode pelunasan</label><select class="form-control m-b-sm" name="payment_method" id="pickupPaymentMethod" required><option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option></select>
-                            <label for="pickupAmountReceived">Jumlah diterima (Rp)</label><input type="number" class="form-control m-b-sm" name="amount_received" id="pickupAmountReceived" min="0" step="0.01" required>
+                            <label for="pickupAmountReceived">Jumlah diterima (Rp)</label><input type="number" data-format-money class="form-control m-b-sm" name="amount_received" id="pickupAmountReceived" min="0" step="0.01" required>
                             <button type="submit" class="btn btn-success btn-block"><i class="fa fa-check-circle"></i> Konfirmasi pengambilan dan pelunasan</button>
                         </form>
                     </div>
@@ -296,14 +298,14 @@
         .pos-recent-row small, .pos-recent-row a { display:block; margin-top:4px; }
 
         /* POS workspace refresh: keep the existing form contract, improve the visual hierarchy. */
-        .pos-page { max-width: 1680px; margin: 0 auto; padding-top: 24px; }
+        .pos-page { max-width:none; margin:0; padding-top:8px; }
         .pos-layout { display:block; margin:0; }
         .pos-layout > .col-lg-8 { width:100%; padding:0; float:none; }
         .pos-layout > .col-lg-8 > .ibox { margin:0; border:0; background:transparent; box-shadow:none; }
         .pos-layout > .col-lg-8 > .ibox > .ibox-title { display:flex; align-items:center; min-height:64px; padding:18px 24px; border:1px solid #e5eee9; border-bottom:0; border-radius:16px 16px 0 0; background:#fff; }
         .pos-layout > .col-lg-8 > .ibox > .ibox-title h5 { margin:0; color:#173b31; font-size:18px; font-weight:800; }
         .pos-layout > .col-lg-8 > .ibox > .ibox-title h5 small { display:block; margin-top:4px; color:#7a8b84; font-size:11px; font-weight:500; }
-        .pos-layout > .col-lg-8 > .ibox > .ibox-content { padding:22px; border:1px solid #e5eee9; border-radius:0 0 16px 16px; background:#f8fbfa; }
+        .pos-layout > .col-lg-8 > .ibox > .ibox-content { padding:0; border:0; border-radius:0; background:transparent; }
         #posForm { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,380px); gap:22px; align-items:start; }
         #posForm > .pos-mode-control, #posForm > #productSalePanel, #posForm > #ingredientSalePanel, #posForm > #customOrderPanel { grid-column:1; }
         #posForm > #posCartPanel, #posForm > #posCheckoutFields, #posForm > .pos-total-row, #posForm > #submitSale { grid-column:2; }
@@ -760,6 +762,10 @@
         @media (max-width:767px) {
             #posForm > .pos-left-column > .pos-payment-column > #posCheckoutFields #amountReceived { height:54px !important; color:#b77900 !important; background:#fffbea; border-color:#e6c85c; font-size:20px; font-weight:800; }
         }
+        #posForm [data-money-display-for="amountReceived"] { height:81px !important; color:#b77900 !important; background:#fffbea; border-color:#e6c85c; font-size:26px; font-weight:800; }
+        @media (max-width:767px) {
+            #posForm [data-money-display-for="amountReceived"] { height:54px !important; font-size:20px; }
+        }
         @media (min-width:768px) {
             #posForm > .pos-left-column > .pos-catalog-column > .sale-mode-panel,
             #posForm > .pos-order-column > .pos-order-card { height:clamp(360px, 50vh, 540px); }
@@ -932,6 +938,76 @@
             #posForm .pos-total-row { position:static !important; }
             #posForm .pos-cart-list { max-height:280px; }
         }
+
+        @media (min-width:768px) {
+            .pos-page { max-width:none !important; margin:0 !important; padding-top:8px !important; }
+            .pos-layout > .col-lg-8 > .ibox > .ibox-content {
+                padding:0 !important;
+                border:0 !important;
+                border-radius:0 !important;
+                background:transparent !important;
+                box-shadow:none !important;
+            }
+            #posForm {
+                display:flex !important;
+                flex-direction:row !important;
+                align-items:stretch;
+                gap:12px !important;
+            }
+            #posForm > .pos-left-column {
+                width:calc(70% - 6px) !important;
+                max-width:calc(70% - 6px) !important;
+                min-width:0 !important;
+                flex:0 0 calc(70% - 6px) !important;
+            }
+            #posForm > .pos-order-column {
+                width:calc(30% - 6px) !important;
+                max-width:calc(30% - 6px) !important;
+                min-width:0 !important;
+                flex:0 0 calc(30% - 6px) !important;
+            }
+            #posForm > .pos-left-column > .pos-catalog-column,
+            #posForm > .pos-left-column > .pos-payment-column {
+                width:100% !important;
+                max-width:100% !important;
+                min-width:0 !important;
+                margin:0 !important;
+            }
+            #posForm .sale-mode-option,
+            #posForm .payment-method-buttons button,
+            #posForm .customer-mode-switch button {
+                min-height:44px;
+            }
+            #posForm .form-control:not(.sr-only) { min-height:42px; }
+            #posForm textarea.form-control:not(.sr-only) { min-height:72px; }
+            #posForm .pos-submit-panel .btn { min-height:50px; }
+        }
+
+        @media (min-width:1200px) {
+            #posForm > .pos-left-column {
+                width:calc(74% - 6px) !important;
+                max-width:calc(74% - 6px) !important;
+                flex-basis:calc(74% - 6px) !important;
+            }
+            #posForm > .pos-order-column {
+                width:calc(26% - 6px) !important;
+                max-width:calc(26% - 6px) !important;
+                flex-basis:calc(26% - 6px) !important;
+            }
+        }
+
+        @media (max-width:900px) and (min-width:768px) {
+            #posForm > .pos-left-column {
+                width:calc(62% - 6px) !important;
+                max-width:calc(62% - 6px) !important;
+                flex-basis:calc(62% - 6px) !important;
+            }
+            #posForm > .pos-order-column {
+                width:calc(38% - 6px) !important;
+                max-width:calc(38% - 6px) !important;
+                flex-basis:calc(38% - 6px) !important;
+            }
+        }
     </style>
     <script>
         (function () {
@@ -962,15 +1038,6 @@
             ])->values()) }};
             const cart = new Map();
             const form = document.getElementById('posForm');
-            const catalogColumn = form?.querySelector('.pos-catalog-column');
-            const orderColumn = form?.querySelector('.pos-order-column');
-            const paymentColumn = form?.querySelector('.pos-payment-column');
-            if (form && catalogColumn && orderColumn && paymentColumn) {
-                const leftColumn = document.createElement('div');
-                leftColumn.className = 'pos-left-column';
-                form.insertBefore(leftColumn, catalogColumn);
-                leftColumn.append(catalogColumn, paymentColumn);
-            }
             const saleType = document.getElementById('saleType');
             const productPanel = document.getElementById('productSalePanel');
             const ingredientPanel = document.getElementById('ingredientSalePanel');
@@ -1098,7 +1165,7 @@
                 ['customTitle', 'customEstimatedPrice', 'customItemQuantity', 'customDescription', 'customSpecifications'].forEach((id) => {
                     const input = document.getElementById(id);
                     input.disabled = !isCustom;
-                    input.required = isCustom && ['customTitle', 'customEstimatedPrice'].includes(id);
+                    input.required = false;
                 });
                 submitButton.textContent = 'Selesaikan Transaksi';
                 document.querySelectorAll('[data-sale-mode]').forEach((button) => {
@@ -1297,8 +1364,18 @@
                 const title = document.getElementById('customTitle');
                 const priceInput = document.getElementById('customEstimatedPrice');
                 const quantityInput = document.getElementById('customItemQuantity');
-                if (!title.value.trim()) { title.reportValidity(); return; }
-                if (!priceInput.value || Number(priceInput.value) <= 0) { priceInput.reportValidity(); return; }
+                if (!title.value.trim()) {
+                    title.setCustomValidity('Masukkan nama item custom.');
+                    title.reportValidity();
+                    return;
+                }
+                title.setCustomValidity('');
+                if (!priceInput.value || Number(priceInput.value) <= 0) {
+                    priceInput.setCustomValidity('Masukkan harga satuan lebih dari 0.');
+                    priceInput.reportValidity();
+                    return;
+                }
+                priceInput.setCustomValidity('');
                 const id = ++customItemId;
                 customItems.set(id, {
                     id,
@@ -1316,6 +1393,12 @@
                 document.getElementById('customDescription').value = '';
                 document.getElementById('customSpecifications').value = '';
                 renderCart();
+            });
+            document.getElementById('customTitle').addEventListener('input', function () {
+                this.setCustomValidity('');
+            });
+            document.getElementById('customEstimatedPrice').addEventListener('input', function () {
+                this.setCustomValidity('');
             });
             const syncPaymentButtons = () => {
                 document.querySelectorAll('[data-payment-method]').forEach((button) => {

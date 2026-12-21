@@ -107,7 +107,7 @@
                     <div class="form-group"><label>Unit</label><select name="company_unit_id" id="newUserUnit" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach</select></div>
                     <div class="user-role-picker" id="newUserRoles"><strong>Role pengguna</strong>@forelse($roles as $role)<label><input type="checkbox" name="roles[]" value="{{ $role->id }}"> {{ $role->name }}</label>@empty<small class="text-muted">Buat role dari menu Master Role.</small>@endforelse</div>
                     <div class="checkbox"><label><input type="checkbox" name="is_system_admin" value="1" id="newUserSystemAdmin"> Admin sistem (akses seluruh unit)</label></div>
-                    <div class="form-group"><label>Password baru (minimal 12 karakter)</label><input name="password" type="password" class="form-control" autocomplete="new-password" required></div>
+                    <div class="form-group"><label>Password baru (minimal 5 karakter)</label><input name="password" type="password" class="form-control" minlength="5" autocomplete="new-password" required></div>
                     <div class="form-group"><label>Ulangi password</label><input name="password_confirmation" type="password" class="form-control" autocomplete="new-password" required></div>
                     <button class="btn btn-primary btn-block" type="submit"><i class="fa fa-user-plus"></i> Buat akun</button>
                 </form></div>

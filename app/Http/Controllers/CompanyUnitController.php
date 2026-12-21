@@ -112,7 +112,7 @@ class CompanyUnitController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255', 'unique:users,username'],
             'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'min:5', 'confirmed'],
             'is_system_admin' => ['nullable', 'boolean'],
             'roles' => ['required_unless:is_system_admin,1', 'array', 'min:1'],
             'roles.*' => ['integer', Rule::exists('roles', 'id')->where('guard_name', 'web')],

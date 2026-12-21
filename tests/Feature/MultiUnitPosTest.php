@@ -261,13 +261,20 @@ class MultiUnitPosTest extends TestCase
     public function test_preorder_reserves_stock_and_cancellation_releases_it(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
         $product = Product::query()->create($this->productData($firstUnit, 'DAISY-1', 'Produk Daisy'));
-        $session = $this->userSession($user, $firstUnit);
+        $session = array_merge($this->userSession($user, $firstUnit), [
+            'name' => $user->name,
+            'level' => $user->level,
+        ]);
 
         $response = $this->withSession($session)->post(route('preorders.store'), [
+            'order_type' => 'product',
+            'customer_mode' => 'new',
             'pickup_at' => now()->addDay()->format('Y-m-d\TH:i'),
             'customer_name' => 'Customer Test',
             'customer_phone' => '08123456789',
+            'customer_address' => 'Alamat customer',
             'discount' => 0,
             'items' => [['product_id' => $product->id, 'quantity' => 2]],
         ]);
@@ -283,6 +290,7 @@ class MultiUnitPosTest extends TestCase
 
         $this->withSession($session)->post(route('preorders.status', $preOrder), [
             'status' => 'cancelled',
+            'cancellation_reason' => 'Customer membatalkan pesanan',
         ])->assertSessionHas('success');
 
         $this->assertSame(10.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
@@ -531,12 +539,16 @@ class MultiUnitPosTest extends TestCase
             'level' => $user->level,
         ]);
         $pickupAt = now()->addDay();
+        Storage::fake('public');
 
         $this->withSession($session)
             ->get(route('preorders.create', ['pickup_date' => $pickupAt->toDateString()]))
             ->assertOk()
+            ->assertSee('class="garden-counter-workspace"', false)
+            ->assertSee('money-input-format.js', false)
             ->assertSee('preorderAddCustomItem')
-            ->assertSee('preorder-discount-controls');
+            ->assertSee('preorder-discount-controls')
+            ->assertSee('name="reference_photo"', false);
 
         $this->withSession($session)->post(route('preorders.store'), [
             'order_type' => 'custom',
@@ -565,9 +577,12 @@ class MultiUnitPosTest extends TestCase
             'discount' => 0,
             'down_payment' => 50,
             'down_payment_method' => 'transfer',
+            'reference_photo' => UploadedFile::fake()->image('contoh-produk.jpg'),
         ])->assertRedirect(route('preorders.receipt', 1));
 
         $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertNotNull($order->reference_photo_path);
+        Storage::disk('public')->assertExists($order->reference_photo_path);
         $this->assertSame(2, $order->customItems()->count());
         $this->assertSame(250.0, (float) $order->subtotal);
         $this->assertSame(50.0, (float) $order->amount_paid);
@@ -576,6 +591,7 @@ class MultiUnitPosTest extends TestCase
             ->assertOk()
             ->assertSee('BUKTI PRE-ORDER')
             ->assertSee('Rangkaian bunga')
+            ->assertSee('Foto contoh produk')
             ->assertSee('Total dibayar')
             ->assertSee('Sisa pembayaran');
         $this->withSession($session)
@@ -667,6 +683,108 @@ class MultiUnitPosTest extends TestCase
         ]);
     }
 
+    public function test_preorder_can_combine_products_and_custom_items_through_edit_and_pickup(): void
+    {
+        [$unit, , $user] = $this->createUnitsAndUser();
+        $user->update(['is_system_admin' => true]);
+        $product = Product::query()->create($this->productData($unit, 'DAISY-MIXED-1', 'Produk Daisy'));
+        $session = array_merge($this->userSession($user, $unit), [
+            'name' => $user->name,
+            'level' => $user->level,
+        ]);
+        $pickupAt = now()->addDay();
+
+        $this->withSession($session)->post(route('preorders.store'), [
+            'order_type' => 'product',
+            'customer_mode' => 'new',
+            'pickup_at' => $pickupAt->format('Y-m-d\TH:i'),
+            'customer_name' => 'Customer Campuran',
+            'customer_phone' => '08123456789',
+            'customer_address' => 'Alamat customer',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'custom_items' => [[
+                'name' => 'Rangkaian custom',
+                'description' => 'Bunga pilihan',
+                'specifications' => 'Warna merah',
+                'quantity' => 1,
+                'unit_price' => 50,
+            ]],
+            'discount_type' => 'amount',
+            'discount' => 0,
+        ])->assertRedirect(route('preorders.receipt', 1));
+
+        $order = PosPreOrder::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(1, $order->items()->count());
+        $this->assertSame(1, $order->customItems()->count());
+        $this->assertSame(250.0, (float) $order->subtotal);
+        $this->assertSame(8.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+        $this->withSession($session)
+            ->get(route('preorders.receipt', $order))
+            ->assertOk()
+            ->assertSee('Produk Daisy')
+            ->assertSee('Rangkaian custom');
+        $this->withSession($session)
+            ->get(route('preorders.index', ['month' => $pickupAt->month, 'year' => $pickupAt->year]))
+            ->assertOk()
+            ->assertSee('Produk Daisy')
+            ->assertSee('Rangkaian custom');
+        $this->withSession($session)
+            ->get(route('preorders.edit', $order))
+            ->assertOk()
+            ->assertSee('Produk Daisy')
+            ->assertSee('Rangkaian custom');
+
+        $this->withSession($session)->put(route('preorders.update', $order), [
+            'customer_name' => 'Customer Campuran',
+            'customer_phone' => '08123456789',
+            'pickup_at' => $pickupAt->format('Y-m-d\TH:i'),
+            'discount_type' => 'amount',
+            'discount' => 0,
+            'replace_items' => 1,
+            'replace_custom_items' => 1,
+            'items' => [['product_id' => $product->id, 'quantity' => 3]],
+            'custom_items' => [[
+                'name' => 'Rangkaian custom',
+                'description' => 'Bunga pilihan',
+                'specifications' => 'Warna merah',
+                'quantity' => 2,
+                'unit_price' => 50,
+            ]],
+        ])->assertRedirect(route('preorders.receipt', $order));
+
+        $order->refresh();
+        $this->assertSame(400.0, (float) $order->total);
+        $this->assertSame(3.0, (float) $order->items()->firstOrFail()->quantity);
+        $this->assertSame(2.0, (float) $order->customItems()->firstOrFail()->quantity);
+        $this->assertSame(7.0, (float) Product::withoutGlobalScopes()->findOrFail($product->id)->stock);
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'ready',
+        ])->assertSessionHas('success');
+        $this->withSession($session)->post(route('preorders.status', $order), [
+            'status' => 'completed',
+            'return_to' => 'pos',
+            'payment_method' => 'cash',
+            'amount_received' => 400,
+        ])->assertRedirect(route('pos.receipt', 1))->assertSessionHas('success');
+
+        $sale = PosSale::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame(2, $sale->items()->count());
+        $this->assertDatabaseHas('pos_sale_items', [
+            'pos_sale_id' => $sale->id,
+            'item_type' => 'product',
+            'product_id' => $product->id,
+            'quantity' => 3,
+            'subtotal' => 300,
+        ]);
+        $this->assertDatabaseHas('pos_sale_items', [
+            'pos_sale_id' => $sale->id,
+            'item_type' => 'custom',
+            'product_name' => 'Rangkaian custom',
+            'quantity' => 2,
+            'subtotal' => 100,
+        ]);
+    }
+
     public function test_preorder_with_dp_can_be_settled_for_its_remaining_balance(): void
     {
         [$firstUnit, , $user] = $this->createUnitsAndUser();
@@ -713,6 +831,9 @@ class MultiUnitPosTest extends TestCase
         $this->withSession($session)
             ->get(route('pos.index'))
             ->assertOk()
+            ->assertSee('class="garden-counter-workspace"', false)
+            ->assertSee('money-input-format.js', false)
+            ->assertDontSee('form.insertBefore(leftColumn, catalogColumn)', false)
             ->assertSee('name="material_talangan"', false)
             ->assertDontSee('posMaterialTalanganValue')
             ->assertDontSee('posAmountDue');

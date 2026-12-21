@@ -135,6 +135,11 @@ class DailyReportTest extends TestCase
             ->get(route('reports.daily', ['date' => $date]))
             ->assertOk()
             ->assertSee('Laporan Harian')
+            ->assertSee('report-print-header', false)
+            ->assertSee('class="report-print-summary"', false)
+            ->assertSee('Tanggal cetak')
+            ->assertSee('Rincian Pembayaran Penjualan berdasarkan Metode')
+            ->assertSee('QRIS')
             ->assertSee('Belanja stok (faktur)')
             ->assertSee('Pembayaran supplier')
             ->assertSee('Pengeluaran operasional')
@@ -146,6 +151,17 @@ class DailyReportTest extends TestCase
             ->assertViewHas('recognizedSalesTotal', 250.0)
             ->assertViewHas('materialTalanganTotal', 350.0)
             ->assertViewHas('discountTotal', 20.0)
+            ->assertViewHas('paymentMethodRows', function ($rows): bool {
+                $cash = $rows->firstWhere('method', 'cash');
+                $transfer = $rows->firstWhere('method', 'transfer');
+                $qris = $rows->firstWhere('method', 'qris');
+
+                return $cash['pos_count'] === 1
+                    && $cash['pos_total'] === 200.0
+                    && $transfer['preorder_count'] === 1
+                    && $transfer['preorder_total'] === 400.0
+                    && $qris['total'] === 0.0;
+            })
             ->assertViewHas('purchasesTotal', 180.0)
             ->assertViewHas('supplierPaymentsTotal', 110.0)
             ->assertViewHas('operationalExpensesTotal', 25.0)

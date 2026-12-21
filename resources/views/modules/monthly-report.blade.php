@@ -4,6 +4,7 @@
 
 @section('content')
     <div class="wrapper wrapper-content animated fadeInRight">
+        @include('modules.partials.report-print')
         <div class="report-heading">
             <span>LAPORAN</span>
             <h2>Laporan Bulanan</h2>

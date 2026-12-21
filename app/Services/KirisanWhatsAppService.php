@@ -252,7 +252,7 @@ class KirisanWhatsAppService
 
     private function preOrderItemLines(PosPreOrder $order): array
     {
-        $items = $order->order_type === 'custom' ? $order->customItems : $order->items;
+        $items = $order->items->concat($order->customItems);
 
         return $items->map(fn ($item): string => sprintf(
             '%s × %s @ %s = %s',

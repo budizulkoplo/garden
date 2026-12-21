@@ -107,15 +107,14 @@
                                     <span class="pickup-meta-balance"><i class="fa fa-credit-card"></i> {{ $paymentStatusLabels[$order->payment_status] ?? $order->payment_status }} - sisa <b>Rp {{ number_format((float) $order->balance_due, 0, ',', '.') }}</b></span>
                                 </div>
                                 <ul class="preorder-items-list">
-                                    @if ($order->order_type === 'custom')
-                                        @forelse ($order->customItems as $customItem)
-                                            <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>{{ $customItem->name }}</b> · {{ $customItem->description }}<br><small>Spesifikasi: {{ $customItem->specifications }}</small></span><b class="preorder-item-quantity">x {{ rtrim(rtrim(number_format((float) $customItem->quantity, 3, ',', '.'), '0'), ',') }}</b></li>
-                                        @empty
-                                            <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>Pesanan custom</b> {{ $order->title }}</span></li>
-                                            <li class="preorder-item-line"><i class="fa fa-align-left"></i><span>{{ $order->description }}</span></li>
-                                            <li class="preorder-item-line"><i class="fa fa-list-alt"></i><span><b>Spesifikasi</b> {{ $order->specifications }}</span></li>
-                                        @endforelse
+                                    @if ($order->items->isEmpty() && $order->customItems->isEmpty() && $order->order_type === 'custom')
+                                        <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>Pesanan custom</b> {{ $order->title }}</span></li>
+                                        <li class="preorder-item-line"><i class="fa fa-align-left"></i><span>{{ $order->description }}</span></li>
+                                        <li class="preorder-item-line"><i class="fa fa-list-alt"></i><span><b>Spesifikasi</b> {{ $order->specifications }}</span></li>
                                     @endif
+                                    @foreach ($order->customItems as $customItem)
+                                        <li class="preorder-item-line"><i class="fa fa-gift"></i><span><b>{{ $customItem->name }}</b> · {{ $customItem->description }}<br><small>Spesifikasi: {{ $customItem->specifications }}</small></span><b class="preorder-item-quantity">x {{ rtrim(rtrim(number_format((float) $customItem->quantity, 3, ',', '.'), '0'), ',') }}</b></li>
+                                    @endforeach
                                     @foreach ($order->items as $item)
                                         <li class="preorder-item-line"><i class="fa fa-cube"></i><span>{{ $item->product_name }}</span><b class="preorder-item-quantity">x {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</b></li>
                                     @endforeach
@@ -161,16 +160,15 @@
                                         <small class="text-muted">{{ $order->customer_phone ?: 'Tidak ada nomor telepon' }}</small>
                                     </td>
                                     <td>
-                                        @if ($order->order_type === 'custom')
-                                            @forelse ($order->customItems as $customItem)
-                                                <div><strong>Custom: {{ $customItem->name }}</strong> x {{ rtrim(rtrim(number_format((float) $customItem->quantity, 3, ',', '.'), '0'), ',') }}</div>
-                                                <small class="text-muted">{{ $customItem->description }} · Spesifikasi: {{ $customItem->specifications }}</small>
-                                            @empty
-                                                <strong>Custom: {{ $order->title }}</strong>
-                                                <div>{{ $order->description }}</div>
-                                                <small class="text-muted">Spesifikasi: {{ $order->specifications }}</small>
-                                            @endforelse
+                                        @if ($order->items->isEmpty() && $order->customItems->isEmpty() && $order->order_type === 'custom')
+                                            <strong>Custom: {{ $order->title }}</strong>
+                                            <div>{{ $order->description }}</div>
+                                            <small class="text-muted">Spesifikasi: {{ $order->specifications }}</small>
                                         @endif
+                                        @foreach ($order->customItems as $customItem)
+                                            <div><strong>Custom: {{ $customItem->name }}</strong> x {{ rtrim(rtrim(number_format((float) $customItem->quantity, 3, ',', '.'), '0'), ',') }}</div>
+                                            <small class="text-muted">{{ $customItem->description }} · Spesifikasi: {{ $customItem->specifications }}</small>
+                                        @endforeach
                                         @foreach ($order->items as $item)
                                             <div>{{ $item->product_name }} x {{ rtrim(rtrim(number_format((float) $item->quantity, 3, ',', '.'), '0'), ',') }}</div>
                                         @endforeach
@@ -212,7 +210,7 @@
                                                     <select name="payment_method" class="form-control input-sm" aria-label="Metode pembayaran">
                                                         <option value="cash">Tunai</option><option value="transfer">Transfer</option><option value="card">Kartu</option><option value="qris">QRIS</option><option value="ewallet">E-wallet</option>
                                                     </select>
-                                                    <input type="number" name="amount_received" class="form-control input-sm" min="{{ $order->balance_due }}" step="0.01" value="{{ $order->balance_due }}" aria-label="Jumlah pembayaran" required>
+                                                    <input type="number" data-format-money name="amount_received" class="form-control input-sm" min="{{ $order->balance_due }}" step="0.01" value="{{ $order->balance_due }}" aria-label="Jumlah pembayaran" required>
                                                     <button class="btn btn-xs btn-primary" type="submit"><i class="fa fa-check"></i> {{ (float) $order->amount_paid > 0 ? 'Diambil dan dilunasi' : 'Diambil dan dibayar' }}</button>
                                                 </form>
                                             @endif
@@ -259,7 +257,7 @@
                 </div>
                 <button type="button" class="preorder-modal-close" id="closePreOrder" aria-label="Tutup">&times;</button>
             </div>
-            <form method="POST" action="{{ route('preorders.store') }}" id="preorderForm">
+            <form method="POST" action="{{ route('preorders.store') }}" id="preorderForm" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="order_type" id="preorderType" value="product">
                 <div class="preorder-modal-body">
@@ -288,6 +286,11 @@
                             </div>
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label for="preorderReferencePhoto">Foto contoh produk (opsional)</label>
+                        <input type="file" name="reference_photo" id="preorderReferencePhoto" class="form-control" accept="image/jpeg,image/png,image/webp">
+                        <small class="text-muted">Format JPG, PNG, atau WebP, maksimal 5 MB.</small>
+                    </div>
 
                     <div class="preorder-type-switch" role="tablist" aria-label="Jenis pre-order">
                         <button type="button" class="is-active" data-preorder-type="product" role="tab" aria-selected="true"><i class="fa fa-cubes"></i> Produk</button>
@@ -313,7 +316,7 @@
                         </div>
                         <div class="form-group">
                             <label for="preorderEstimatedPrice">Estimasi harga (Rp)</label>
-                            <input type="number" name="estimated_price" id="preorderEstimatedPrice" class="form-control" min="0.01" step="0.01" disabled>
+                            <input type="number" data-format-money name="estimated_price" id="preorderEstimatedPrice" class="form-control" min="0.01" step="0.01" disabled>
                         </div>
                         <div class="form-group">
                             <label for="preorderCustomDescription">Deskripsi</label>
@@ -331,7 +334,7 @@
                             <option value="percent">Persentase (%)</option>
                         </select>
                         <label for="preorderDiscount" id="preorderDiscountLabel" class="m-t-xs">Diskon (Rp)</label>
-                        <input type="number" name="discount" id="preorderDiscount" class="form-control" min="0" step="0.01" value="0">
+                        <input type="number" data-format-money name="discount" id="preorderDiscount" class="form-control" min="0" step="0.01" value="0">
                     </div>
                     <div class="preorder-total">
                         <span>Total pre-order</span>
@@ -340,7 +343,7 @@
                     <div class="row">
                         <div class="col-sm-6 form-group">
                             <label for="preorderDownPayment">DP awal (opsional, Rp)</label>
-                            <input type="number" name="down_payment" id="preorderDownPayment" class="form-control" min="0" step="0.01" value="0">
+                            <input type="number" data-format-money name="down_payment" id="preorderDownPayment" class="form-control" min="0" step="0.01" value="0">
                             <small id="preorderBalanceSummary" class="text-muted">Sisa pembayaran: Rp 0</small>
                         </div>
                         <div class="col-sm-6 form-group" id="preorderDownPaymentMethodGroup" hidden>

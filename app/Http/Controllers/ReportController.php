@@ -50,6 +50,47 @@ class ReportController extends Controller
             ->orderBy('paid_at')
             ->orderBy('id')
             ->get();
+        $paymentMethodRows = collect(['cash', 'transfer', 'card', 'qris', 'ewallet'])
+            ->mapWithKeys(fn (string $method) => [$method => [
+                'method' => $method,
+                'label' => $this->paymentMethodLabel($method),
+                'pos_count' => 0,
+                'pos_total' => 0.0,
+                'preorder_count' => 0,
+                'preorder_total' => 0.0,
+            ]]);
+        foreach ($directSales as $sale) {
+            $method = (string) $sale->payment_method;
+            $row = $paymentMethodRows->get($method) ?? [
+                'method' => $method,
+                'label' => $this->paymentMethodLabel($method),
+                'pos_count' => 0,
+                'pos_total' => 0.0,
+                'preorder_count' => 0,
+                'preorder_total' => 0.0,
+            ];
+            $row['pos_count']++;
+            $row['pos_total'] += (float) $sale->total;
+            $paymentMethodRows->put($method, $row);
+        }
+        foreach ($preOrderPayments as $payment) {
+            $method = (string) $payment->payment_method;
+            $row = $paymentMethodRows->get($method) ?? [
+                'method' => $method,
+                'label' => $this->paymentMethodLabel($method),
+                'pos_count' => 0,
+                'pos_total' => 0.0,
+                'preorder_count' => 0,
+                'preorder_total' => 0.0,
+            ];
+            $row['preorder_count']++;
+            $row['preorder_total'] += (float) $payment->amount;
+            $paymentMethodRows->put($method, $row);
+        }
+        $paymentMethodRows = $paymentMethodRows->map(fn (array $row) => $row + [
+            'total_count' => $row['pos_count'] + $row['preorder_count'],
+            'total' => $row['pos_total'] + $row['preorder_total'],
+        ]);
         $purchases = IngredientPurchase::query()
             ->with('items')
             ->whereDate('purchase_date', $dateValue)
@@ -156,6 +197,7 @@ class ReportController extends Controller
         return view('modules.daily-report', [
             'pageTitle' => 'Laporan Harian',
             'date' => $dateValue,
+            'paymentMethodRows' => $paymentMethodRows,
             'transactions' => $transactions->sortBy('sort_at')->values(),
             'posSalesTotal' => $posSalesTotal,
             'preOrderSalesTotal' => $preOrderSalesTotal,

@@ -4,11 +4,19 @@
 
 @section('content')
     <div class="wrapper wrapper-content animated fadeInRight">
+        @include('modules.partials.report-print')
         <div class="report-heading">
             <span>LAPORAN</span>
             <h2>Pembelian Stok</h2>
             <p>Riwayat dan nilai belanja bahan baku pada unit aktif.</p>
         </div>
+        <table class="report-print-summary">
+            <thead><tr><th colspan="2">Ringkasan laporan</th></tr><tr><th>Jenis</th><th>Nilai</th></tr></thead>
+            <tbody>
+                <tr><td>Jumlah transaksi pembelian</td><td>{{ number_format($purchaseCount) }}</td></tr>
+                <tr><td>Total nilai pembelian</td><td>Rp {{ number_format((float) $purchaseTotal, 0, ',', '.') }}</td></tr>
+            </tbody>
+        </table>
         <div class="row">
             <div class="col-md-6"><div class="report-metric"><small>Jumlah transaksi pembelian</small><strong>{{ number_format($purchaseCount) }}</strong></div></div>
             <div class="col-md-6"><div class="report-metric"><small>Total nilai pembelian</small><strong>Rp {{ number_format((float) $purchaseTotal, 0, ',', '.') }}</strong></div></div>

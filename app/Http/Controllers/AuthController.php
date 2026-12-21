@@ -5,16 +5,48 @@ namespace App\Http\Controllers;
 use App\Models\PosSale;
 use App\Models\User;
 use App\Services\KirisanWhatsAppService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    public function editPassword(): View
+    {
+        return view('auth.change-password', [
+            'pageTitle' => 'Ubah Password',
+        ]);
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:5', 'confirmed'],
+        ]);
+        $user = User::query()->findOrFail((int) $request->session()->get('user_id'));
+
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => 'Password saat ini tidak sesuai.',
+            ]);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return redirect()
+            ->route('password.edit')
+            ->with('success', 'Password berhasil diperbarui.');
+    }
 
     /*
     |--------------------------------------------------------------------------

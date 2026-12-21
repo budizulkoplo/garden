@@ -22,6 +22,7 @@ class PosPreOrder extends Model
         'title',
         'description',
         'specifications',
+        'reference_photo_path',
         'pickup_at',
         'customer_name',
         'customer_phone',
