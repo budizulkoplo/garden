@@ -73,6 +73,9 @@ class HrisController extends Controller
 
         $data = $employees->values()->map(function (Employee $employee, int $index) use ($days, $records): array {
             $attendanceDays = [];
+            $totalAttendanceDays = 0;
+            $weekdayAttendanceDays = 0;
+            $sundayAttendanceDays = 0;
             foreach ($days as $day) {
                 $record = $records->get($employee->id . '_' . $day['tgl']);
                 $attendanceDays[] = [
@@ -87,6 +90,15 @@ class HrisController extends Controller
                     'out_photo' => $record?->check_out_photo_path ? Storage::disk('public')->url($record->check_out_photo_path) : null,
                     'status' => $record?->status,
                 ];
+
+                if ($record?->check_in_at) {
+                    $totalAttendanceDays++;
+                    if (Carbon::parse($day['tgl'])->isSunday()) {
+                        $sundayAttendanceDays++;
+                    } else {
+                        $weekdayAttendanceDays++;
+                    }
+                }
             }
 
             return [
@@ -94,6 +106,11 @@ class HrisController extends Controller
                 'nama' => $employee->name,
                 'nomor_pegawai' => $employee->employee_number,
                 'unitkerja' => $employee->user?->companyUnit?->name ?? 'Unit belum ditautkan',
+                'ringkasan_absensi' => [
+                    'total_masuk' => $totalAttendanceDays,
+                    'hari_biasa_masuk' => $weekdayAttendanceDays,
+                    'hari_minggu_masuk' => $sundayAttendanceDays,
+                ],
                 'hari' => $attendanceDays,
             ];
         });

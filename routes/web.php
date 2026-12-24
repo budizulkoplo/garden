@@ -151,6 +151,7 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
         Route::post('/company-units/{companyUnit}/update', [CompanyUnitController::class, 'update'])->name('company-units.update');
         Route::post('/company-units/switch', [CompanyUnitController::class, 'switch'])->name('company-units.switch');
         Route::post('/users', [CompanyUnitController::class, 'storeUser'])->name('users.store');
+        Route::post('/users/{user}/update', [CompanyUnitController::class, 'updateUser'])->name('users.update');
         Route::post('/users/{user}/unit', [CompanyUnitController::class, 'assignUser'])->name('users.assign');
         Route::post('/users/{user}/system-admin', [CompanyUnitController::class, 'setSystemAdmin'])->name('users.system-admin');
         Route::post('/users/{user}/roles', [CompanyUnitController::class, 'syncUserRoles'])->name('users.roles');

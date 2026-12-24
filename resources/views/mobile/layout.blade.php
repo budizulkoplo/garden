@@ -7,7 +7,7 @@
     <link rel="manifest" href="{{ request()->getBaseUrl() }}/employee-mobile.webmanifest">
     <link rel="apple-touch-icon" href="{{ request()->getBaseUrl() }}/employee-mobile-icons/icon-192.png">
     <title>@yield('title', 'Garden Mobile')</title>
-    <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('Logo-apk.png') }}">
     <style>
         :root{--green:#087f5b;--green-dark:#075d46;--green-soft:#eaf7f0;--ink:#1d352c;--muted:#75877e;--line:#e6eee9;--surface:#fff;--page:#f3f7f4;--gold:#ffed9b;--red:#bd4650}
         *{box-sizing:border-box}

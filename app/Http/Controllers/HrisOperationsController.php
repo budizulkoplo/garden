@@ -208,6 +208,8 @@ class HrisOperationsController extends Controller
                 $attendanceRows = EmployeeAttendance::query()->where('employee_id', $employee->id)
                     ->whereBetween('attendance_date', [$monthStart->toDateString(), $periodEnd->toDateString()])
                     ->whereNotNull('check_in_at')->get(['attendance_date', 'check_in_at']);
+                $weekdayAttendanceDays = $attendanceRows->filter(fn (EmployeeAttendance $attendance): bool => ! $attendance->attendance_date->isSunday())->count();
+                $sundayAttendanceDays = $attendanceRows->filter(fn (EmployeeAttendance $attendance): bool => $attendance->attendance_date->isSunday())->count();
                 $scheduleRows = EmployeeWorkSchedule::query()->with('shift:id,start_time')
                     ->where('employee_id', $employee->id)
                     ->whereBetween('work_date', [$monthStart->toDateString(), $periodEnd->toDateString()])
@@ -228,19 +230,49 @@ class HrisOperationsController extends Controller
                         return max(0, $overlapStart->diffInDays($overlapEnd) + 1);
                     });
                 $bonus = (float) EmployeeBonus::query()->where('employee_id', $employee->id)->where('period', $periodKey)->sum('amount');
+                $dynamicComponents = collect($salary->dynamic_components ?? [])
+                    ->map(function (array $component): array {
+                        return [
+                            'name' => (string) ($component['name'] ?? ''),
+                            'rate' => (float) ($component['rate'] ?? 0),
+                            'quantity' => 0,
+                            'total' => 0,
+                        ];
+                    })
+                    ->filter(fn (array $component): bool => $component['name'] !== '')
+                    ->values()
+                    ->all();
+                if ($payroll?->dynamic_components) {
+                    $existingComponents = collect($payroll->dynamic_components)->keyBy('name');
+                    $dynamicComponents = collect($dynamicComponents)->map(function (array $component) use ($existingComponents): array {
+                        $existing = $existingComponents->get($component['name']);
+                        $component['quantity'] = (float) ($existing['quantity'] ?? 0);
+                        $component['total'] = (float) ($component['quantity'] * $component['rate']);
+                        return $component;
+                    })->all();
+                }
                 $fields = [
                     'attendance_days' => $attendanceDays,
+                    'weekday_attendance_days' => $weekdayAttendanceDays,
+                    'sunday_attendance_days' => $sundayAttendanceDays,
                     'leave_days' => $leaveDays,
                     'late_minutes' => $lateMinutes,
-                    'base_salary' => $salary->base_salary,
+                    'payroll_type' => $salary->payroll_type,
+                    'base_salary' => $salary->payroll_type === 'staff' ? $salary->base_salary : 0,
                     'tenure_allowance' => $salary->tenure_allowance,
                     'communication_allowance' => $salary->communication_allowance,
                     'transport_allowance' => $salary->transport_allowance,
                     'meal_allowance' => $salary->meal_allowance,
                     'insurance_allowance' => $salary->insurance_allowance,
                     'position_allowance' => $salary->position_allowance,
+                    'weekday_attendance_amount' => $salary->payroll_type === 'freelance'
+                        ? round($weekdayAttendanceDays * (float) $salary->weekday_attendance_amount, 2)
+                        : 0,
+                    'sunday_attendance_amount' => round($sundayAttendanceDays * (float) $salary->sunday_attendance_amount, 2),
                     'insurance_deduction' => $salary->insurance_deduction,
-                    'bonus_total' => $bonus,
+                    'zakat_deduction' => $salary->zakat_deduction,
+                    'dynamic_components' => $dynamicComponents,
+                    'bonus_total' => $payroll?->status === 'draft' ? (float) $payroll->bonus_total : $bonus,
                     'generated_by' => (int) $request->session()->get('user_id'),
                 ];
                 $payroll ??= new EmployeePayroll(['employee_id' => $employee->id, 'period' => $periodKey]);
@@ -259,11 +291,29 @@ class HrisOperationsController extends Controller
         $data = $request->validate([
             'overtime_amount' => ['nullable', 'numeric', 'min:0'],
             'other_additions' => ['nullable', 'numeric', 'min:0'],
+            'bonus_total' => ['nullable', 'numeric', 'min:0'],
             'loan_deduction' => ['nullable', 'numeric', 'min:0'],
             'zakat_deduction' => ['nullable', 'numeric', 'min:0'],
             'other_deductions' => ['nullable', 'numeric', 'min:0'],
+            'dynamic_components' => ['nullable', 'array'],
+            'dynamic_components.*.name' => ['required', 'string', 'max:255'],
+            'dynamic_components.*.rate' => ['required', 'numeric', 'min:0'],
+            'dynamic_components.*.quantity' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        if (! empty($data['dynamic_components'])) {
+            $data['dynamic_components'] = collect($data['dynamic_components'])
+                ->map(function (array $component): array {
+                    $quantity = (float) $component['quantity'];
+                    $rate = (float) $component['rate'];
+                    return [
+                        'name' => $component['name'],
+                        'rate' => $rate,
+                        'quantity' => $quantity,
+                        'total' => round($quantity * $rate, 2),
+                    ];
+                })->values()->all();
+        }
         $payroll->fill($data);
         $this->recalculatePayroll($payroll);
         $payroll->save();
@@ -330,14 +380,21 @@ class HrisOperationsController extends Controller
     {
         $rules = [
             'effective_date' => ['required', 'date'],
-            'base_salary' => ['required', 'numeric', 'min:0'],
+            'payroll_type' => ['required', Rule::in(['staff', 'freelance'])],
+            'base_salary' => ['nullable', 'numeric', 'min:0'],
             'tenure_allowance' => ['nullable', 'numeric', 'min:0'],
             'communication_allowance' => ['nullable', 'numeric', 'min:0'],
             'transport_allowance' => ['nullable', 'numeric', 'min:0'],
             'meal_allowance' => ['nullable', 'numeric', 'min:0'],
             'insurance_allowance' => ['nullable', 'numeric', 'min:0'],
             'position_allowance' => ['nullable', 'numeric', 'min:0'],
+            'sunday_attendance_amount' => ['nullable', 'numeric', 'min:0'],
+            'weekday_attendance_amount' => ['nullable', 'numeric', 'min:0'],
             'insurance_deduction' => ['nullable', 'numeric', 'min:0'],
+            'zakat_deduction' => ['nullable', 'numeric', 'min:0'],
+            'dynamic_components' => ['nullable', 'array'],
+            'dynamic_components.*.name' => ['required', 'string', 'max:255'],
+            'dynamic_components.*.rate' => ['required', 'numeric', 'min:0'],
             'is_verified' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
@@ -346,6 +403,14 @@ class HrisOperationsController extends Controller
         }
         $data = $request->validate($rules);
         $data['is_verified'] = (bool) ($data['is_verified'] ?? false);
+        $data['base_salary'] = (float) ($data['base_salary'] ?? 0);
+        $data['dynamic_components'] = collect($data['dynamic_components'] ?? [])
+            ->filter(fn (array $component): bool => trim($component['name']) !== '')
+            ->map(fn (array $component): array => [
+                'name' => trim($component['name']),
+                'rate' => (float) $component['rate'],
+            ])
+            ->values()->all();
 
         return $data;
     }
@@ -362,10 +427,14 @@ class HrisOperationsController extends Controller
 
     private function recalculatePayroll(EmployeePayroll $payroll): void
     {
+        $dynamicTotal = collect($payroll->dynamic_components ?? [])
+            ->sum(fn (array $component): float => (float) ($component['total'] ?? ((float) ($component['quantity'] ?? 0) * (float) ($component['rate'] ?? 0))));
         $payroll->gross_total = round(
-            (float) $payroll->base_salary + (float) $payroll->tenure_allowance + (float) $payroll->communication_allowance
+            (float) $payroll->base_salary + (float) $payroll->weekday_attendance_amount + (float) $payroll->sunday_attendance_amount
+            + (float) $payroll->tenure_allowance + (float) $payroll->communication_allowance
             + (float) $payroll->transport_allowance + (float) $payroll->meal_allowance + (float) $payroll->insurance_allowance
-            + (float) $payroll->position_allowance + (float) $payroll->overtime_amount + (float) $payroll->other_additions + (float) $payroll->bonus_total,
+            + (float) $payroll->position_allowance + (float) $payroll->overtime_amount + (float) $payroll->other_additions
+            + (float) $payroll->bonus_total + $dynamicTotal,
             2
         );
         $payroll->deduction_total = round(

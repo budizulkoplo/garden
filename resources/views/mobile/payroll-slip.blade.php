@@ -7,6 +7,8 @@
         $periodName = \Carbon\Carbon::createFromFormat('Y-m', $payroll->period)->locale('id')->translatedFormat('F Y');
         $income = [
             'Gaji pokok' => $payroll->base_salary,
+            'Hadir hari biasa' => $payroll->weekday_attendance_amount,
+            'Hadir hari Minggu' => $payroll->sunday_attendance_amount,
             'Tunjangan masa kerja' => $payroll->tenure_allowance,
             'Tunjangan komunikasi' => $payroll->communication_allowance,
             'Tunjangan transportasi' => $payroll->transport_allowance,
@@ -52,6 +54,11 @@
         @foreach ($income as $label => $amount)
             @if ((float) $amount !== 0.0)
                 <div class="mobile-row"><div class="mobile-row-copy"><strong>{{ $label }}</strong></div><strong>Rp {{ number_format((float) $amount, 0, ',', '.') }}</strong></div>
+            @endif
+        @endforeach
+        @foreach ($payroll->dynamic_components ?? [] as $component)
+            @if ((float) ($component['total'] ?? 0) !== 0.0)
+                <div class="mobile-row"><div class="mobile-row-copy"><strong>{{ $component['name'] }}</strong><small>{{ $component['quantity'] }} x Rp {{ number_format((float) $component['rate'], 0, ',', '.') }}</small></div><strong>Rp {{ number_format((float) $component['total'], 0, ',', '.') }}</strong></div>
             @endif
         @endforeach
         <div class="mobile-row"><div class="mobile-row-copy"><strong>Total pendapatan</strong></div><strong>Rp {{ number_format((float) $payroll->gross_total, 0, ',', '.') }}</strong></div>

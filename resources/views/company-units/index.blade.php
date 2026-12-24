@@ -117,13 +117,48 @@
                 <div class="ibox-content"><div class="managed-user-list">
                     @forelse ($users as $user)
                         <article class="managed-user-card">
-                            <div class="managed-user-heading"><div class="managed-user-avatar"><i class="fa fa-user"></i></div><div><strong>{{ $user->name }}</strong><small>{{ $user->username }}@if($user->email) · {{ $user->email }}@endif</small></div>@if($user->is_system_admin)<span class="label label-primary">Admin sistem</span>@endif</div>
+                            <div class="managed-user-heading">
+                                <div class="managed-user-avatar"><i class="fa fa-user"></i></div>
+                                <div class="managed-user-info"><strong>{{ $user->name }}</strong><small>{{ $user->username }}@if($user->email) · {{ $user->email }}@endif</small></div>
+                                <div class="managed-user-badges">
+                                    @if($user->is_system_admin)<span class="label label-primary">Admin sistem</span>@endif
+                                    <span class="label label-{{ $user->is_active ? 'success' : 'default' }}">{{ $user->is_active ? 'Aktif' : 'Nonaktif' }}</span>
+                                </div>
+                                <button class="btn btn-info btn-sm managed-user-edit" type="button" data-open-modal="editUserPanel{{ $user->id }}"><i class="fa fa-pencil"></i> Edit data pengguna</button>
+                            </div>
+                            <div id="editUserPanel{{ $user->id }}" class="simple-modal-overlay" aria-hidden="true">
+                                <div class="simple-modal" role="dialog" aria-modal="true" aria-labelledby="editUserTitle{{ $user->id }}">
+                                    <form method="POST" action="{{ route('users.update', $user) }}">
+                                        @csrf
+                                        <div class="simple-modal-head"><div><h4 id="editUserTitle{{ $user->id }}">Edit data pengguna</h4><p>Perbarui identitas dan status akun pengguna.</p></div><button type="button" class="simple-modal-close" data-close-modal="editUserPanel{{ $user->id }}" aria-label="Tutup">&times;</button></div>
+                                        <div class="simple-modal-body">
+                                            <div class="row">
+                                                <div class="col-sm-6 form-group"><label for="editUserName{{ $user->id }}">Nama</label><input id="editUserName{{ $user->id }}" name="name" class="form-control" value="{{ $user->name }}" maxlength="255" required></div>
+                                                <div class="col-sm-6 form-group"><label for="editUserUsername{{ $user->id }}">Username</label><input id="editUserUsername{{ $user->id }}" name="username" class="form-control" value="{{ $user->username }}" maxlength="255" required></div>
+                                            </div>
+                                            <div class="row">
+                                                <div class="col-sm-6 form-group"><label for="editUserEmail{{ $user->id }}">Email</label><input id="editUserEmail{{ $user->id }}" name="email" type="email" class="form-control" value="{{ $user->email }}"></div>
+                                                <div class="col-sm-6 form-group"><label for="editUserPhone{{ $user->id }}">Nomor telepon</label><input id="editUserPhone{{ $user->id }}" name="phone" class="form-control" value="{{ $user->phone }}" maxlength="30"></div>
+                                            </div>
+                                            <div class="form-group"><label for="editUserStatus{{ $user->id }}">Status akun</label><select id="editUserStatus{{ $user->id }}" name="is_active" class="form-control" required><option value="1" @selected($user->is_active)>Aktif</option><option value="0" @selected(! $user->is_active)>Nonaktif</option></select></div>
+                                            <div class="row">
+                                                <div class="col-sm-6 form-group"><label for="editUserPassword{{ $user->id }}">Password baru</label><input id="editUserPassword{{ $user->id }}" name="password" type="password" class="form-control" minlength="5" autocomplete="new-password" placeholder="Kosongkan jika tidak diubah"></div>
+                                                <div class="col-sm-6 form-group"><label for="editUserPasswordConfirmation{{ $user->id }}">Ulangi password baru</label><input id="editUserPasswordConfirmation{{ $user->id }}" name="password_confirmation" type="password" class="form-control" minlength="5" autocomplete="new-password"></div>
+                                            </div>
+                                        </div>
+                                        <div class="simple-modal-footer"><button type="button" class="btn btn-default" data-close-modal="editUserPanel{{ $user->id }}">Batal</button><button class="btn btn-primary" type="submit">Simpan perubahan</button></div>
+                                    </form>
+                                </div>
+                            </div>
                             @if ($user->is_system_admin)
-                                <form method="POST" action="{{ route('users.system-admin', $user) }}" class="user-access-form">@csrf<input type="hidden" name="is_system_admin" value="0"><select name="company_unit_id" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach</select><button class="btn btn-default" type="submit">Jadikan user unit</button></form>
+                                <div class="managed-user-section">
+                                    <span class="section-label">Kembalikan ke pengguna unit</span>
+                                    <form method="POST" action="{{ route('users.system-admin', $user) }}" class="user-access-form">@csrf<input type="hidden" name="is_system_admin" value="0"><select name="company_unit_id" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach</select><button class="btn btn-warning" type="submit"><i class="fa fa-users"></i> Jadikan user unit</button></form>
+                                </div>
                             @else
-                                <div class="managed-user-section"><span class="section-label">Unit aktif</span><form method="POST" action="{{ route('users.assign', $user) }}" class="user-access-form">@csrf<select name="company_unit_id" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}" @selected($user->company_unit_id === $unit->id)>{{ $unit->name }}</option>@endforeach</select><button class="btn btn-primary" type="submit">Simpan unit</button></form></div>
-                                <form method="POST" action="{{ route('users.roles', $user) }}" class="managed-user-section">@csrf<span class="section-label">Role &amp; menu</span><div class="user-role-picker compact">@forelse($roles as $role)<label><input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked($user->roles->contains('id', $role->id))> {{ $role->name }}</label>@empty<small class="text-muted">Belum ada role.</small>@endforelse</div><button class="btn btn-default btn-sm" type="submit"><i class="fa fa-save"></i> Simpan role</button></form>
-                                <form method="POST" action="{{ route('users.system-admin', $user) }}" class="m-t-sm">@csrf<input type="hidden" name="is_system_admin" value="1"><button class="btn btn-link btn-xs text-warning" type="submit">Jadikan admin sistem</button></form>
+                                <div class="managed-user-section"><span class="section-label"><i class="fa fa-building-o"></i> Unit aktif</span><form method="POST" action="{{ route('users.assign', $user) }}" class="user-access-form">@csrf<select name="company_unit_id" class="form-control" required>@foreach ($units->where('is_active', true) as $unit)<option value="{{ $unit->id }}" @selected($user->company_unit_id === $unit->id)>{{ $unit->name }}</option>@endforeach</select><button class="btn btn-primary" type="submit"><i class="fa fa-save"></i> Simpan unit</button></form></div>
+                                <form method="POST" action="{{ route('users.roles', $user) }}" class="managed-user-section">@csrf<span class="section-label"><i class="fa fa-shield"></i> Role &amp; menu</span><div class="user-role-picker compact">@forelse($roles as $role)<label><input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked($user->roles->contains('id', $role->id))> {{ $role->name }}</label>@empty<small class="text-muted">Belum ada role.</small>@endforelse</div><div class="managed-user-section-actions"><button class="btn btn-success btn-sm" type="submit"><i class="fa fa-save"></i> Simpan role</button></div></form>
+                                <form method="POST" action="{{ route('users.system-admin', $user) }}" class="managed-admin-section">@csrf<input type="hidden" name="is_system_admin" value="1"><button class="btn btn-warning btn-sm" type="submit"><i class="fa fa-key"></i> Jadikan admin sistem</button></form>
                             @endif
                         </article>
                     @empty <div class="user-list-empty"><i class="fa fa-users"></i><p>Belum ada pengguna.</p></div> @endforelse
@@ -167,22 +202,39 @@
         .user-role-picker.compact label { font-size:12px; }
         .managed-user-list { display:grid; gap:12px; }
         .managed-user-card { min-width:0; padding:16px; border:1px solid #e4ece7; border-radius:10px; background:#fff; box-shadow:0 3px 12px rgba(17,70,50,.04); }
-        .managed-user-heading { display:flex; align-items:center; gap:11px; margin-bottom:14px; }
-        .managed-user-heading>div:nth-child(2) { min-width:0; flex:1; }
+        .managed-user-heading { display:grid; grid-template-columns:38px minmax(180px,1fr) auto auto; align-items:center; gap:11px; margin-bottom:14px; }
+        .managed-user-info { min-width:0; }
         .managed-user-heading strong,.managed-user-heading small { display:block; overflow-wrap:anywhere; }
         .managed-user-heading strong { color:#174d3b; font-size:15px; }
         .managed-user-heading small { margin-top:3px; color:#829088; }
+        .managed-user-badges { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
+        .managed-user-badges .label { padding:5px 8px; border-radius:10px; }
+        .managed-user-edit { border:0; background:#1677a8; color:#fff; box-shadow:0 2px 6px rgba(22,119,168,.18); }
+        .managed-user-edit:hover,.managed-user-edit:focus { background:#105f88; color:#fff; }
         .managed-user-avatar { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; border-radius:50%; background:#e9f6f0; color:#07835f; }
-        .managed-user-section { margin-top:12px; padding-top:12px; border-top:1px solid #edf2ef; }
-        .section-label { display:block; margin-bottom:7px; color:#61736a; font-size:12px; font-weight:700; }
+        .managed-user-section { margin-top:12px; padding:12px; border:1px solid #edf2ef; border-radius:8px; background:#fafcfb; }
+        .section-label { display:flex; align-items:center; gap:6px; margin-bottom:7px; color:#61736a; font-size:12px; font-weight:700; }
+        .section-label i { color:#07835f; }
+        .managed-user-section-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
+        .managed-admin-section { margin-top:8px; text-align:right; }
+        .btn-warning { border-color:#d88a10; background:#d88a10; color:#fff; }
+        .btn-warning:hover,.btn-warning:focus { border-color:#b96f08; background:#b96f08; color:#fff; }
+        .btn-success { border-color:#07835f; background:#07835f; }
+        .btn-success:hover,.btn-success:focus { border-color:#05684b; background:#05684b; }
+        .btn-primary { border-color:#087f5b; background:#087f5b; }
+        .btn-primary:hover,.btn-primary:focus { border-color:#066647; background:#066647; }
         .user-list-empty { padding:38px 20px; color:#718078; text-align:center; }
         .user-list-empty i { color:#48a27c; font-size:30px; }
         @media (max-width:600px) {
             .unit-list-heading { align-items:flex-start; flex-direction:column; }
             .unit-card-grid { grid-template-columns:1fr; }
             .user-access-form { align-items:stretch; flex-direction:column; }
-            .managed-user-heading { align-items:flex-start; }
+            .managed-user-heading { grid-template-columns:38px minmax(0,1fr); align-items:flex-start; }
+            .managed-user-badges { grid-column:2; justify-content:flex-start; }
+            .managed-user-edit { grid-column:2; width:100%; }
             .managed-user-card { padding:13px; }
+            .managed-user-section-actions,.managed-admin-section { text-align:center; }
+            .managed-user-section-actions .btn,.managed-admin-section .btn { width:100%; }
         }
     </style>
 @endsection

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#047857">
     <link rel="manifest" href="{{ request()->getBaseUrl() }}/admin.webmanifest">
-    <link rel="icon" type="image/png" href="{{ asset('logo-garden.png') . '?v=' . filemtime(public_path('logo-garden.png')) }}">
+    <link rel="icon" type="image/png" href="{{ asset('Logo-apk.png') . '?v=' . filemtime(public_path('Logo-apk.png')) }}">
+    <link rel="apple-touch-icon" href="{{ request()->getBaseUrl() }}/employee-mobile-icons/icon-192.png">
     <title>Garden System - @yield('title')</title>
 
     <style>

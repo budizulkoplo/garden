@@ -143,6 +143,34 @@ class CompanyUnitController extends Controller
         return back()->with('success', $isSystemAdmin ? 'Akun admin sistem berhasil dibuat.' : 'Akun pengguna berhasil dibuat.');
     }
 
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($user->id)],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'password' => ['nullable', 'string', 'min:5', 'confirmed'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $updates = [
+            'name' => $validated['name'],
+            'username' => $validated['username'],
+            'email' => $validated['email'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+            'is_active' => (bool) $validated['is_active'],
+        ];
+
+        if (! empty($validated['password'])) {
+            $updates['password'] = Hash::make($validated['password']);
+        }
+
+        $user->update($updates);
+
+        return back()->with('success', 'Data pengguna berhasil diperbarui.');
+    }
+
     public function syncUserRoles(Request $request, User $user): RedirectResponse
     {
         abort_if($user->is_system_admin, 422, 'Role menu tidak berlaku untuk admin sistem.');
