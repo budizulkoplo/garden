@@ -13,6 +13,7 @@
                         @if ($errors->any()) <div class="alert alert-danger">{{ $errors->first() }}</div> @endif
                         <form method="POST" action="{{ route('pos.store') }}" id="posForm">
                             @csrf
+                            <input type="hidden" name="draft_id" id="posDraftId">
                         <div class="pos-left-column">
                             <div class="pos-catalog-column">
                             <div class="pos-mode-control">
@@ -182,6 +183,10 @@
                                 </div>
                                 <div class="pos-submit-panel">
                                     <button type="submit" id="submitSale" class="btn btn-primary btn-block btn-lg" disabled><i class="fa fa-check-circle"></i> Selesaikan Transaksi</button>
+                                    <button type="button" id="savePosDraft" class="btn btn-default btn-block m-t-sm" disabled><i class="fa fa-save"></i> Simpan Draft</button>
+                                    <button type="button" class="btn btn-default btn-block m-t-sm" id="openPosDrafts" data-open-modal="posDraftModal">
+                                        <i class="fa fa-folder-open"></i> Buka Draft <span class="badge" id="posDraftCount">{{ $draftCount }}</span>
+                                    </button>
                                 </div>
                             </div>
                             </aside>
@@ -230,13 +235,41 @@
                 </div>
             </div>
         </div>
-    </div>
+        </div>
+        <div id="posDraftModal" class="simple-modal-overlay" aria-hidden="true">
+            <div class="simple-modal pos-draft-modal" role="dialog" aria-modal="true" aria-labelledby="posDraftModalTitle">
+                <div class="simple-modal-head">
+                    <div><h4 id="posDraftModalTitle">Draft penjualan hari ini</h4><p>Draft hanya tersedia untuk kasir ini sampai akhir hari.</p></div>
+                    <button type="button" class="simple-modal-close" data-close-modal="posDraftModal" aria-label="Tutup">&times;</button>
+                </div>
+                <div class="simple-modal-body">
+                    <div id="posDraftList" aria-live="polite"><p class="text-muted">Memuat draft...</p></div>
+                </div>
+                <div class="simple-modal-footer"><button type="button" class="btn btn-default" data-close-modal="posDraftModal">Tutup</button></div>
+            </div>
+        </div>
 @endsection
 
 @section('scripts')
     @parent
     <style>
+        .pos-draft-modal { width:min(620px,100%); }
+        .pos-draft-modal .simple-modal-head { color:#34443d; background:#fff; border-bottom:1px solid #e8f0ec; }
+        .pos-draft-modal .simple-modal-head h4 { color:#34443d; }
+        .pos-draft-modal .simple-modal-head p { color:#718078; }
+        .pos-draft-modal .simple-modal-close { color:#66736c; }
+        .pos-draft-modal .simple-modal-body { padding:8px 20px; }
+        .pos-draft-modal .simple-modal-footer { justify-content:flex-end; background:#fff; }
+        @media (max-width: 600px) {
+            .pos-draft-modal .simple-modal-body { padding:8px 14px; }
+        }
         .pos-mode-control { margin:0 0 18px; }
+        .pos-draft-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #edf3ef; }
+        .pos-draft-row:last-child { border-bottom:0; }
+        .pos-draft-meta { min-width:0; }
+        .pos-draft-meta strong,.pos-draft-meta small { display:block; }
+        .pos-draft-meta small { margin-top:3px; color:#71827a; }
+        .pos-draft-actions { display:flex; flex:0 0 auto; gap:6px; }
         .pos-section-label { display:block; margin-bottom:8px; color:#47574f; font-size:12px; font-weight:700; }
         .sale-mode-switch { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
         .sale-mode-option { display:flex; min-height:54px; align-items:center; justify-content:center; gap:8px; padding:9px 12px; border:1px solid #dce9e2; border-radius:10px; background:#fff; color:#40534a; font-weight:600; }
@@ -1068,6 +1101,15 @@
             const totalLabel = document.getElementById('posTotal');
             const totalTitle = document.getElementById('posTotalLabel');
             const submitButton = document.getElementById('submitSale');
+            const saveDraftButton = document.getElementById('savePosDraft');
+            const draftIdInput = document.getElementById('posDraftId');
+            const draftModal = document.getElementById('posDraftModal');
+            const draftList = document.getElementById('posDraftList');
+            const draftCount = document.getElementById('posDraftCount');
+            const draftListUrl = @json(route('pos.drafts.index'));
+            const draftStoreUrl = @json(route('pos.drafts.store'));
+            const draftDeleteUrl = @json(url('/pos/drafts'));
+            const csrfToken = form.querySelector('input[name="_token"]').value;
             const discountInput = document.getElementById('discount');
             const discountType = document.getElementById('discountType');
             const discountValueLabel = document.getElementById('discountValueLabel');
@@ -1086,6 +1128,180 @@
             let currentInvoiceTotal = 0;
             const formatMoney = (value) => 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value || 0);
             const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+            let draftCache = [];
+            const notifyDraft = (message, isError = false) => {
+                if (window.toastr) {
+                    (isError ? window.toastr.error : window.toastr.success)(message);
+                } else {
+                    window.alert(message);
+                }
+            };
+            const draftRequest = async (url, options = {}) => {
+                const response = await fetch(url, {
+                    ...options,
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        ...(options.headers || {}),
+                    },
+                });
+                const body = await response.json();
+                if (!response.ok) {
+                    const validationMessage = Object.values(body.errors || {}).flat()[0];
+                    throw new Error(validationMessage || body.message || 'Permintaan draft gagal.');
+                }
+                return body;
+            };
+
+            function renderDraftList() {
+                draftCount.textContent = String(draftCache.length);
+                if (draftCache.length === 0) {
+                    draftList.innerHTML = '<p class="text-muted">Belum ada draft penjualan hari ini.</p>';
+                    return;
+                }
+                draftList.innerHTML = draftCache.map((draft) => `
+                    <div class="pos-draft-row">
+                        <div class="pos-draft-meta">
+                            <strong>Draft #${draft.id} · ${formatMoney(draft.estimated_total)}</strong>
+                            <small>${escapeHtml(draft.customer)} · ${draft.item_count} item · ${escapeHtml(draft.item_summary)} · ${escapeHtml(draft.updated_at)}</small>
+                        </div>
+                        <div class="pos-draft-actions">
+                            <button type="button" class="btn btn-primary btn-xs" data-open-draft="${draft.id}">Buka</button>
+                            <button type="button" class="btn btn-danger btn-xs" data-delete-draft="${draft.id}">Hapus</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            async function loadDraftList() {
+                draftList.innerHTML = '<p class="text-muted">Memuat draft...</p>';
+                try {
+                    const result = await draftRequest(draftListUrl);
+                    draftCache = result.drafts;
+                    renderDraftList();
+                } catch (error) {
+                    draftList.innerHTML = `<p class="text-danger">${escapeHtml(error.message)}</p>`;
+                    notifyDraft(error.message, true);
+                }
+            }
+
+            function collectDraftData() {
+                const items = [...cart.entries()].map(([key, quantity]) => {
+                    const [type, rawId] = key.split(':');
+                    if (type === 'custom') {
+                        const item = customItems.get(Number(rawId));
+                        return {
+                            type,
+                            custom_title: item.name,
+                            custom_description: item.description,
+                            custom_specifications: item.specifications,
+                            unit_price: item.price,
+                            quantity,
+                        };
+                    }
+                    return {
+                        type,
+                        [type === 'ingredient' ? 'ingredient_id' : 'product_id']: Number(rawId),
+                        quantity,
+                    };
+                });
+
+                return {
+                    draft_id: draftIdInput.value || null,
+                    customer_mode: customerModeInput.value,
+                    customer_id: customerIdInput.value || null,
+                    customer_name: newCustomerName.value,
+                    customer_phone: newCustomerPhone.value,
+                    customer_address: newCustomerAddress.value,
+                    items,
+                    discount_type: discountType.value,
+                    discount: discountInput.value || 0,
+                    material_talangan: materialTalanganInput.value || 0,
+                    payment_method: paymentMethod.value,
+                    amount_received: receivedInput.value || 0,
+                };
+            }
+
+            async function saveDraft() {
+                saveDraftButton.disabled = true;
+                try {
+                    const result = await draftRequest(draftStoreUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(collectDraftData()),
+                    });
+                    draftIdInput.value = result.draft.id;
+                    notifyDraft(result.message);
+                    await loadDraftList();
+                } catch (error) {
+                    notifyDraft(error.message, true);
+                } finally {
+                    renderCart();
+                }
+            }
+
+            function restoreDraft(draftData, draftId) {
+                const restoredCart = new Map();
+                const restoredCustomItems = new Map();
+                let nextCustomId = customItemId;
+                for (const line of draftData.items || []) {
+                    const quantity = Number(line.quantity);
+                    if (line.type === 'product' || line.type === 'ingredient') {
+                        const id = Number(line[line.type === 'ingredient' ? 'ingredient_id' : 'product_id']);
+                        if (!itemFor(line.type, id)) {
+                            throw new Error('Ada item draft yang sudah tidak tersedia pada unit ini.');
+                        }
+                        restoredCart.set(`${line.type}:${id}`, quantity);
+                    } else if (line.type === 'custom') {
+                        const id = ++nextCustomId;
+                        restoredCustomItems.set(id, {
+                            id,
+                            name: line.custom_title,
+                            price: Number(line.unit_price),
+                            unit: 'item',
+                            track_stock: false,
+                            description: line.custom_description || '',
+                            specifications: line.custom_specifications || '',
+                        });
+                        restoredCart.set(`custom:${id}`, quantity);
+                    } else {
+                        throw new Error('Tipe item draft tidak dikenal.');
+                    }
+                }
+                if (restoredCart.size === 0) throw new Error('Draft ini tidak memiliki item.');
+                if (draftData.customer_mode === 'existing' && draftData.customer_id && !customers.some((customer) => Number(customer.id) === Number(draftData.customer_id))) {
+                    throw new Error('Customer pada draft sudah tidak tersedia. Draft tetap tersimpan.');
+                }
+
+                cart.clear();
+                restoredCart.forEach((quantity, key) => cart.set(key, quantity));
+                customItems.clear();
+                restoredCustomItems.forEach((item, id) => customItems.set(id, item));
+                customItemId = nextCustomId;
+                draftIdInput.value = String(draftId);
+
+                setCustomerMode(draftData.customer_mode || 'walkin');
+                if (draftData.customer_mode === 'existing' && draftData.customer_id) {
+                    customerIdInput.value = String(draftData.customer_id);
+                    renderCustomerPicker();
+                    const customer = customers.find((item) => Number(item.id) === Number(customerIdInput.value));
+                    document.getElementById('posCustomerSelectionHint').textContent = `Dipilih: ${customer.name}${customer.phone ? ' · ' + customer.phone : ''}`;
+                } else if (draftData.customer_mode === 'existing') {
+                    document.getElementById('posCustomerSelectionHint').textContent = 'Pilih customer dari daftar.';
+                } else if (draftData.customer_mode === 'new') {
+                    newCustomerName.value = draftData.customer_name || '';
+                    newCustomerPhone.value = draftData.customer_phone || '';
+                    newCustomerAddress.value = draftData.customer_address || '';
+                }
+                discountType.value = draftData.discount_type || 'amount';
+                discountInput.value = draftData.discount ?? '';
+                materialTalanganInput.value = draftData.material_talangan ?? '';
+                paymentMethod.value = draftData.payment_method || 'cash';
+                paymentMethod.dispatchEvent(new Event('change', { bubbles: true }));
+                updateDiscountMode();
+                receivedInput.value = draftData.amount_received ?? '';
+                renderCart();
+            }
 
             function renderCustomerPicker() {
                 const query = document.getElementById('posCustomerSearch').value.trim().toLocaleLowerCase('id');
@@ -1301,6 +1517,7 @@
                 totalTitle.textContent = 'Total nota';
                 totalLabel.textContent = formatMoney(total);
                 submitButton.disabled = cart.size === 0;
+                saveDraftButton.disabled = cart.size === 0;
                 receivedInput.min = payableTotal.toFixed(2);
                 if (paymentMethod.value !== 'cash') {
                     receivedInput.value = payableTotal.toFixed(2);
@@ -1452,6 +1669,35 @@
                     discountType.value = button.dataset.discountType;
                     updateDiscountMode();
                 });
+            });
+            saveDraftButton.addEventListener('click', saveDraft);
+            document.getElementById('openPosDrafts').addEventListener('click', () => {
+                loadDraftList();
+            });
+            draftList.addEventListener('click', async function (event) {
+                const openButton = event.target.closest('[data-open-draft]');
+                const deleteButton = event.target.closest('[data-delete-draft]');
+                if (openButton) {
+                    event.preventDefault();
+                    const draft = draftCache.find((item) => Number(item.id) === Number(openButton.dataset.openDraft));
+                    if (!draft) return;
+                    try {
+                        restoreDraft(draft.data, draft.id);
+                        draftModal.querySelector('[data-close-modal="posDraftModal"]').click();
+                        notifyDraft('Draft penjualan berhasil dibuka.');
+                    } catch (error) {
+                        notifyDraft(error.message, true);
+                    }
+                    return;
+                }
+                if (!deleteButton || !window.confirm('Hapus draft penjualan ini?')) return;
+                try {
+                    const result = await draftRequest(`${draftDeleteUrl}/${deleteButton.dataset.deleteDraft}`, { method: 'DELETE' });
+                    notifyDraft(result.message);
+                    await loadDraftList();
+                } catch (error) {
+                    notifyDraft(error.message, true);
+                }
             });
             discountInput.addEventListener('input', renderCart);
             materialTalanganInput.addEventListener('input', renderCart);

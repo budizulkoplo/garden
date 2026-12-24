@@ -194,6 +194,8 @@ class ReportController extends Controller
         $preOrderSettlementTotal = $preOrderPayments
             ->where('payment_type', 'settlement')
             ->sum(fn (PosPreOrderPayment $payment) => (float) $payment->amount);
+        $purchasesTotal = $purchases->sum(fn (IngredientPurchase $purchase) => (float) $purchase->total);
+        $operationalExpensesTotal = $operationalExpenses->sum(fn (OperationalExpense $expense) => (float) $expense->amount);
 
         $viewData = [
             'pageTitle' => 'Laporan Harian',
@@ -209,9 +211,10 @@ class ReportController extends Controller
                 + $preOrderPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_material_talangan),
             'discountTotal' => $directSales->sum(fn (PosSale $sale) => (float) $sale->discount)
                 + $preOrderPayments->sum(fn (PosPreOrderPayment $payment) => $payment->recognized_discount_share),
-            'purchasesTotal' => $purchases->sum(fn (IngredientPurchase $purchase) => (float) $purchase->total),
+            'purchasesTotal' => $purchasesTotal,
             'supplierPaymentsTotal' => $supplierPayments->sum(fn (IngredientPurchasePayment $payment) => (float) $payment->amount),
-            'operationalExpensesTotal' => $operationalExpenses->sum(fn (OperationalExpense $expense) => (float) $expense->amount),
+            'operationalExpensesTotal' => $operationalExpensesTotal,
+            'dailyNetTotal' => $posSalesTotal + $preOrderSalesTotal - $purchasesTotal - $operationalExpensesTotal,
         ];
 
         if (($validated['print'] ?? null) === 'recap') {
@@ -219,6 +222,11 @@ class ReportController extends Controller
                 'pageTitle' => 'Cetak rekapan',
                 'date' => $dateValue,
                 'paymentMethodRows' => $paymentMethodRows,
+                'transactions' => $viewData['transactions'],
+                'recognizedSalesTotal' => $viewData['recognizedSalesTotal'],
+                'purchasesTotal' => $purchasesTotal,
+                'operationalExpensesTotal' => $operationalExpensesTotal,
+                'dailyNetTotal' => $viewData['dailyNetTotal'],
                 'companyUnit' => \App\Models\CompanyUnit::query()->find($request->session()->get('company_unit_id')),
             ]);
         }

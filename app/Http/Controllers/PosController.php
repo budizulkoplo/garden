@@ -9,6 +9,7 @@ use App\Models\IngredientStockMovement;
 use App\Models\InventoryMovement;
 use App\Models\PosSale;
 use App\Models\PosSaleAudit;
+use App\Models\PosSaleDraft;
 use App\Models\PosSaleItem;
 use App\Models\PosPreOrder;
 use App\Models\PosPreOrderPayment;
@@ -16,6 +17,7 @@ use App\Models\Product;
 use App\Services\KirisanWhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,17 +27,187 @@ use Illuminate\View\View;
 
 class PosController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $this->deleteExpiredDrafts();
+
         return view('modules.pos', [
             'pageTitle' => 'Kasir POS',
             'products' => Product::query()->with(['ingredients', 'category'])->where('is_active', true)->orderBy('name')->get(),
             'ingredients' => Ingredient::query()->where('is_active', true)->orderBy('name')->get(),
             'customers' => Customer::query()->where('is_active', true)->orderBy('name')->get(),
             'sales' => PosSale::query()->with(['customer', 'cashier'])->latest('sale_date')->limit(20)->get(),
+            'draftCount' => PosSaleDraft::query()->where('cashier_id', (int) $request->session()->get('user_id'))
+                ->whereDate('created_at', today()->toDateString())->count(),
             'pickupOrders' => PosPreOrder::query()->with(['items', 'customItems'])->where('status', 'ready')->orderBy('pickup_at')->limit(100)->get(),
             'unit' => CompanyUnit::query()->findOrFail(session('company_unit_id')),
         ]);
+    }
+
+    public function drafts(Request $request): JsonResponse
+    {
+        $this->deleteExpiredDrafts();
+
+        $drafts = PosSaleDraft::query()
+            ->where('cashier_id', (int) $request->session()->get('user_id'))
+            ->whereDate('created_at', today()->toDateString())
+            ->latest('updated_at')
+            ->get();
+        $items = $drafts->flatMap(fn (PosSaleDraft $draft) => $draft->draft_data['items'] ?? []);
+        $productIds = $items->where('type', 'product')->pluck('product_id')->filter()->unique();
+        $ingredientIds = $items->where('type', 'ingredient')->pluck('ingredient_id')->filter()->unique();
+        $productPrices = Product::query()
+            ->whereIn('id', $productIds)
+            ->pluck('selling_price', 'id');
+        $productNames = Product::query()
+            ->whereIn('id', $productIds)
+            ->pluck('name', 'id');
+        $ingredientPrices = Ingredient::query()
+            ->whereIn('id', $ingredientIds)
+            ->pluck('selling_price', 'id');
+        $ingredientNames = Ingredient::query()
+            ->whereIn('id', $ingredientIds)
+            ->pluck('name', 'id');
+        $customerNames = Customer::query()
+            ->whereIn('id', $drafts->pluck('draft_data.customer_id')->filter()->unique())
+            ->pluck('name', 'id');
+        $drafts = $drafts->map(function (PosSaleDraft $draft) use ($productPrices, $productNames, $ingredientPrices, $ingredientNames, $customerNames): array {
+            $data = $draft->draft_data;
+            $draftItems = collect($data['items'] ?? []);
+            $subtotal = $draftItems->sum(function (array $item) use ($productPrices, $ingredientPrices): float {
+                $unitPrice = match ($item['type']) {
+                    'product' => (float) $productPrices->get((int) $item['product_id'], 0),
+                    'ingredient' => (float) $ingredientPrices->get((int) $item['ingredient_id'], 0),
+                    default => (float) ($item['unit_price'] ?? 0),
+                };
+
+                return $unitPrice * (float) $item['quantity'];
+            });
+            $discount = ($data['discount_type'] ?? 'amount') === 'percent'
+                ? $subtotal * min((float) ($data['discount'] ?? 0), 100) / 100
+                : min((float) ($data['discount'] ?? 0), $subtotal);
+            $itemNames = $draftItems->map(function (array $item) use ($productNames, $ingredientNames): string {
+                return match ($item['type']) {
+                    'product' => $productNames->get((int) $item['product_id'], 'Produk nonaktif'),
+                    'ingredient' => $ingredientNames->get((int) $item['ingredient_id'], 'Bahan baku nonaktif'),
+                    default => $item['custom_title'] ?? 'Item custom',
+                };
+            })->values();
+            $customer = match ($data['customer_mode'] ?? 'walkin') {
+                'existing' => $customerNames->get((int) ($data['customer_id'] ?? 0), 'Customer tidak tersedia'),
+                'new' => $data['customer_name'] ?: 'Customer baru',
+                default => 'Customer umum',
+            };
+
+            return [
+                'id' => $draft->id,
+                'customer' => $customer,
+                'item_count' => $draftItems->count(),
+                'item_summary' => $itemNames->take(3)->implode(', ')
+                    .($itemNames->count() > 3 ? ' + '.($itemNames->count() - 3).' lainnya' : ''),
+                'estimated_total' => max($subtotal - $discount, 0),
+                'updated_at' => $draft->updated_at->format('H:i'),
+                'data' => $data,
+            ];
+        });
+
+        return response()->json(['drafts' => $drafts]);
+    }
+
+    public function storeDraft(Request $request): JsonResponse
+    {
+        $this->deleteExpiredDrafts();
+        $unitId = (int) $request->session()->get('company_unit_id');
+        $validated = $request->validate([
+            'draft_id' => ['nullable', 'integer'],
+            'customer_mode' => ['required', Rule::in(['walkin', 'existing', 'new'])],
+            'customer_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('customers', 'id')->where('company_unit_id', $unitId)->where('is_active', true),
+            ],
+            'customer_name' => ['nullable', 'string', 'max:255'],
+            'customer_phone' => ['nullable', 'string', 'max:50'],
+            'customer_address' => ['nullable', 'string', 'max:2000'],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.type' => ['required', Rule::in(['product', 'ingredient', 'custom'])],
+            'items.*.product_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('products', 'id')->where('company_unit_id', $unitId)->where('is_active', true),
+            ],
+            'items.*.ingredient_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('ingredients', 'id')->where('company_unit_id', $unitId)->where('is_active', true),
+            ],
+            'items.*.custom_title' => ['nullable', 'string', 'max:255'],
+            'items.*.custom_description' => ['nullable', 'string', 'max:5000'],
+            'items.*.custom_specifications' => ['nullable', 'string', 'max:5000'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'gt:0', 'max:999999999999.99'],
+            'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'discount_type' => ['nullable', Rule::in(['amount', 'percent'])],
+            'material_talangan' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'payment_method' => ['required', Rule::in(['cash', 'transfer', 'card', 'qris', 'ewallet'])],
+            'amount_received' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        foreach ($validated['items'] as $index => $item) {
+            if ($item['type'] === 'product' && empty($item['product_id'])) {
+                throw ValidationException::withMessages(["items.{$index}.product_id" => 'Produk draft tidak valid.']);
+            }
+            if ($item['type'] === 'ingredient' && empty($item['ingredient_id'])) {
+                throw ValidationException::withMessages(["items.{$index}.ingredient_id" => 'Bahan baku draft tidak valid.']);
+            }
+            if ($item['type'] === 'custom' && (blank($item['custom_title'] ?? null) || empty($item['unit_price']))) {
+                throw ValidationException::withMessages(["items.{$index}.custom_title" => 'Nama dan harga item custom wajib diisi.']);
+            }
+        }
+
+        $draft = null;
+        if (! empty($validated['draft_id'])) {
+            $draft = PosSaleDraft::query()
+                ->where('cashier_id', (int) $request->session()->get('user_id'))
+                ->whereDate('created_at', today()->toDateString())
+                ->findOrFail($validated['draft_id']);
+        }
+
+        $draftData = collect($validated)->except('draft_id')->all();
+        $draftData['notes'] = '';
+        if ($draft) {
+            $draft->update(['draft_data' => $draftData]);
+        } else {
+            $draft = PosSaleDraft::query()->create([
+                'company_unit_id' => $unitId,
+                'cashier_id' => (int) $request->session()->get('user_id'),
+                'draft_data' => $draftData,
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Draft penjualan berhasil disimpan.',
+            'draft' => ['id' => $draft->id],
+        ]);
+    }
+
+    public function destroyDraft(Request $request, int $draft): JsonResponse
+    {
+        $this->deleteExpiredDrafts();
+        $saleDraft = PosSaleDraft::query()
+            ->where('cashier_id', (int) $request->session()->get('user_id'))
+            ->whereDate('created_at', today()->toDateString())
+            ->findOrFail($draft);
+        $saleDraft->delete();
+
+        return response()->json(['message' => 'Draft penjualan berhasil dihapus.']);
+    }
+
+    private function deleteExpiredDrafts(): void
+    {
+        PosSaleDraft::query()
+            ->whereDate('created_at', '<', today()->toDateString())
+            ->delete();
     }
 
     public function history(Request $request): View
@@ -345,6 +517,7 @@ class PosController extends Controller
             'customer_name' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:255'],
             'customer_phone' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:50'],
             'customer_address' => ['required_if:customer_mode,new', 'nullable', 'string', 'max:2000'],
+            'draft_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.type' => ['required', 'in:product,ingredient,custom'],
             'items.*.product_id' => ['nullable', 'integer'],
@@ -385,7 +558,8 @@ class PosController extends Controller
         }
 
         $unitId = (int) session('company_unit_id');
-        $saleId = DB::transaction(function () use ($validated, $request, $unitId, $productQuantities, $ingredientQuantities, $customLines): int {
+        $draftId = $validated['draft_id'] ?? null;
+        $saleId = DB::transaction(function () use ($validated, $request, $unitId, $productQuantities, $ingredientQuantities, $customLines, $draftId): int {
             $unit = CompanyUnit::query()->where('is_active', true)->lockForUpdate()->findOrFail($unitId);
             $products = $productQuantities->isEmpty()
                 ? collect()
@@ -568,6 +742,14 @@ class PosController extends Controller
                     'quantity' => -$usedQuantity,
                     'notes' => $sale->invoice_number,
                 ]);
+            }
+
+            if ($draftId !== null) {
+                PosSaleDraft::query()
+                    ->where('cashier_id', (int) $request->session()->get('user_id'))
+                    ->whereDate('created_at', today()->toDateString())
+                    ->whereKey($draftId)
+                    ->delete();
             }
 
             return $sale->id;

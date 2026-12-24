@@ -18,6 +18,13 @@
         .receipt-method-total{margin-top:2px;padding-top:3px;border-top:1px dotted #87918c;font-weight:700}
         .receipt-grand-total{padding-top:7px;font-size:10px;font-weight:700}
         .receipt-grand-total span:last-child{white-space:nowrap}
+        .receipt-section{padding:7px 0;border-bottom:1px dashed #68756f;break-inside:avoid}
+        .receipt-section h2{margin:0 0 4px;font-size:10px;text-transform:uppercase}
+        .receipt-section table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px}
+        .receipt-section th,.receipt-section td{padding:3px 1px;border-bottom:1px dotted #b1bab5;vertical-align:top}
+        .receipt-section th:last-child,.receipt-section td:last-child{width:30%;text-align:right;white-space:nowrap}
+        .receipt-section tfoot td{font-weight:700;border-top:1px solid #68756f;border-bottom:0}
+        .receipt-detail{overflow-wrap:anywhere}
         .no-print{width:min(760px,100%);margin:14px auto;text-align:center}
         .no-print button,.no-print a{display:inline-block;margin:3px;padding:10px 13px;border:0;border-radius:6px;background:#087f5b;color:#fff;text-decoration:none;font-size:13px;cursor:pointer}
         .no-print a{background:#eef3f0;color:#294238}
@@ -47,6 +54,54 @@
         <footer class="receipt-grand-total">
             <span>Total seluruh metode</span>
             <span>Rp {{ number_format($paymentMethodRows->sum('total'), 0, ',', '.') }}</span>
+        </footer>
+        <section class="receipt-section">
+            <h2>Rincian pendapatan</h2>
+            <table>
+                <thead><tr><th>Transaksi</th><th>Jumlah</th></tr></thead>
+                <tbody>
+                    @forelse ($transactions->where('recognized_revenue', '>', 0) as $transaction)
+                        <tr>
+                            <td class="receipt-detail">
+                                {{ $transaction['type'] }} · {{ $transaction['reference'] }}<br>
+                                {{ $transaction['description'] }}
+                            </td>
+                            <td>Rp {{ number_format($transaction['recognized_revenue'], 0, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="2">Tidak ada pendapatan diakui.</td></tr>
+                    @endforelse
+                </tbody>
+                <tfoot><tr><td>Total pendapatan</td><td>Rp {{ number_format($recognizedSalesTotal, 0, ',', '.') }}</td></tr></tfoot>
+            </table>
+        </section>
+        <section class="receipt-section">
+            <h2>Rincian pengeluaran dan belanja</h2>
+            <table>
+                <thead><tr><th>Transaksi</th><th>Jumlah</th></tr></thead>
+                <tbody>
+                    @forelse ($transactions->whereIn('type', ['Belanja stok', 'Pengeluaran operasional']) as $transaction)
+                        <tr>
+                            <td class="receipt-detail">
+                                {{ $transaction['type'] }} · {{ $transaction['reference'] }}<br>
+                                {{ $transaction['description'] }}
+                            </td>
+                            <td>Rp {{ number_format($transaction['amount'], 0, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="2">Tidak ada pengeluaran atau belanja.</td></tr>
+                    @endforelse
+                </tbody>
+                <tfoot>
+                    <tr><td>Total belanja stok</td><td>Rp {{ number_format($purchasesTotal, 0, ',', '.') }}</td></tr>
+                    <tr><td>Total operasional</td><td>Rp {{ number_format($operationalExpensesTotal, 0, ',', '.') }}</td></tr>
+                    <tr><td>Total pengeluaran</td><td>Rp {{ number_format($purchasesTotal + $operationalExpensesTotal, 0, ',', '.') }}</td></tr>
+                </tfoot>
+            </table>
+        </section>
+        <footer class="receipt-grand-total">
+            <span>Sisa pendapatan bersih</span>
+            <span>Rp {{ number_format($dailyNetTotal, 0, ',', '.') }}</span>
         </footer>
     </main>
     <div class="no-print">
