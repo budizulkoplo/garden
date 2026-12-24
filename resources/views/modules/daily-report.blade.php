@@ -29,6 +29,7 @@
                     ['Belanja stok (faktur)', $purchasesTotal],
                     ['Pembayaran supplier', $supplierPaymentsTotal],
                     ['Pengeluaran operasional', $operationalExpensesTotal],
+                    ['Sisa pendapatan setelah belanja & operasional', $dailyNetTotal],
                 ] as [$label, $amount])
                     <tr><td>{{ $label }}</td><td>Rp {{ number_format((float) $amount, 0, ',', '.') }}</td></tr>
                 @endforeach
@@ -55,6 +56,7 @@
                 ['Belanja stok (faktur)', $purchasesTotal],
                 ['Pembayaran supplier', $supplierPaymentsTotal],
                 ['Pengeluaran operasional', $operationalExpensesTotal],
+                ['Sisa pendapatan setelah belanja & operasional', $dailyNetTotal],
             ] as [$label, $amount])
                 <div class="report-metric">
                     <small>{{ $label }}</small>

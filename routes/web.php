@@ -90,6 +90,9 @@ Route::middleware(['checklogin', 'companyunit', 'menuaccess'])->group(function (
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+    Route::get('/pos/drafts', [PosController::class, 'drafts'])->name('pos.drafts.index');
+    Route::post('/pos/drafts', [PosController::class, 'storeDraft'])->name('pos.drafts.store');
+    Route::delete('/pos/drafts/{draft}', [PosController::class, 'destroyDraft'])->name('pos.drafts.destroy');
     Route::get('/riwayat-transaksi', [PosController::class, 'history'])->name('pos.history');
     Route::get('/riwayat-transaksi/{sale}/edit', [PosController::class, 'editSale'])->name('pos.history.edit');
     Route::put('/riwayat-transaksi/{sale}', [PosController::class, 'updateSale'])->name('pos.history.update');
